@@ -1,1 +1,43 @@
-/* 오늘의 방명록 시트: 최근 한 줄 메모 목록과 내 한 줄 입력 */\n.guestbook-sheet { max-height: calc(100% - 24px); }\n.guestbook-list {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  max-height: min(38vh, 280px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  scrollbar-width: thin;\n}\n.guestbook-line {\n  padding: 10px 12px;\n  border-radius: 14px;\n  background: rgba(20, 34, 74, 0.6);\n  border: 1px solid rgba(44, 60, 110, 0.7);\n}\n.guestbook-who { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-size: 0.8rem; color: var(--text-dim); }\n.guestbook-name { color: var(--gold); font-weight: 600; }\n.guestbook-animal { color: var(--text-dim); }\n.guestbook-time { margin-left: auto; color: var(--text-dim); font-size: 0.75rem; }\n.guestbook-body { margin: 0; color: var(--text); word-break: break-word; overflow-wrap: anywhere; }\n.guestbook-empty { margin: 0; color: var(--text-dim); font-size: 0.9rem; }\n.guestbook-empty[hidden] { display: none; }\n.guestbook-row { display: flex; gap: 10px; align-items: center; }\n.guestbook-input {\n  flex: 1;\n  min-width: 0;\n  min-height: var(--tap);\n  padding: 0 16px;\n  border-radius: var(--radius);\n  border: 1px solid var(--line);\n  background: var(--bg-raised);\n  color: var(--text);\n  font: inherit;\n}\n.guestbook-input::placeholder { color: var(--text-dim); }\n.guestbook-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }\n.guestbook-count { color: var(--text-dim); font-size: 0.95rem; white-space: nowrap; }\n.guestbook-status { margin: 0; min-height: 1.4em; color: var(--gold); }\n
+/* 오늘의 방명록 시트: 최근 한 줄 메모 목록과 내 한 줄 입력 */
+.guestbook-sheet { max-height: calc(100% - 24px); }
+.guestbook-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(38vh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.guestbook-line {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(20, 34, 74, 0.6);
+  border: 1px solid rgba(44, 60, 110, 0.7);
+}
+.guestbook-who { display: flex; align-items: baseline; gap: 6px; margin: 0 0 2px; font-size: 0.8rem; color: var(--text-dim); }
+.guestbook-name { color: var(--gold); font-weight: 600; }
+.guestbook-animal { color: var(--text-dim); }
+.guestbook-time { margin-left: auto; color: var(--text-dim); font-size: 0.75rem; }
+.guestbook-body { margin: 0; color: var(--text); word-break: break-word; overflow-wrap: anywhere; }
+.guestbook-empty { margin: 0; color: var(--text-dim); font-size: 0.9rem; }
+.guestbook-empty[hidden] { display: none; }
+.guestbook-row { display: flex; gap: 10px; align-items: center; }
+.guestbook-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+}
+.guestbook-input::placeholder { color: var(--text-dim); }
+.guestbook-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.guestbook-count { color: var(--text-dim); font-size: 0.95rem; white-space: nowrap; }
+.guestbook-status { margin: 0; min-height: 1.4em; color: var(--gold); }
