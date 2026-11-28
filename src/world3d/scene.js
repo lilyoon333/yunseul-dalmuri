@@ -154,6 +154,6 @@ export function createWorld(canvas, { animalId, nickname }) {
     baristaSay: (text) => barista.say(text),
     occupiedSpots: others.occupied,
     greetBarista: () => barista.greetNow(clock),
-    dispose: () => { player.dispose(); others.dispose(); barista.dispose(); renderer.dispose(); },
+    dispose: () => { player.dispose(); others.dispose(); barista.dispose(); snow.dispose(); renderer.dispose(); },
   };
 }
