@@ -1,0 +1,18 @@
+/* 소원 나무 시트: 걸린 소원 목록과 소원 입력 */
+.wish-sheet { max-height: calc(100% - 24px); overflow-y: auto; }
+.wish-total { margin: 0; color: var(--gold); font-weight: 600; }
+.wish-row { display: flex; gap: 10px; align-items: center; }
+.wish-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+}
+.wish-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.wish-count { color: var(--text-dim); font-size: 0.95rem; white-space: nowrap; }
+.wish-status { margin: 0; min-height: 1.4em; color: var(--gold); }

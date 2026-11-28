@@ -1,0 +1,111 @@
+/* 색은 이 파일의 변수 한곳에서만 정한다. 분위기: 어두운 남색 바탕 + 은은한 금빛. */
+:root {
+  --bg: #0b1430;
+  --bg-raised: #14224a;
+  --line: #2c3c6e;
+  --text: #f3efe6;
+  --text-dim: #b9c0d8;
+  --gold: #d9b872;
+  --on-gold: #0b1430;
+  --focus: #f3d58f;
+
+  --tap: 56px;
+  --radius: 20px;
+  --space: 24px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 18px; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    radial-gradient(circle at 50% 0%, #1b2d63 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  line-height: 1.6;
+  word-break: keep-all;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#app {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.view {
+  width: 100%;
+  max-width: 480px;
+  padding: var(--space);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+.brand:focus { outline: none; }
+
+.lead { margin: 0; color: var(--text-dim); font-size: 1rem; }
+
+.doors { display: flex; flex-direction: column; gap: 16px; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  padding: 12px 20px;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.door {
+  min-height: 104px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+}
+.door-title { font-size: 1.4rem; font-weight: 600; color: var(--gold); }
+.door-hint { font-size: 1rem; color: var(--text-dim); }
+
+.chips { display: flex; gap: 12px; }
+.chip { flex: 1; font-size: 1.2rem; }
+.chip[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--on-gold);
+  border-color: var(--gold);
+  font-weight: 600;
+}
+
+.primary {
+  min-height: 64px;
+  font-size: 1.2rem;
+  font-weight: 600;
+  background: var(--gold);
+  color: var(--on-gold);
+  border-color: var(--gold);
+}
+.primary:disabled { background: var(--bg-raised); color: var(--text-dim); border-color: var(--line); }
+
+.quiet { background: transparent; border-color: transparent; color: var(--text-dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

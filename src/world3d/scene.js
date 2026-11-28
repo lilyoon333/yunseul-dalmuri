@@ -1,0 +1,147 @@
+// 3D 마을 장면 만들기. 화면 크기, 카메라, 그리기 반복을 맡고, 마을의 각 부분은 같은 폴더의 파일이 만든다.
+import * as THREE from '../../vendor/three/three.module.js';
+import { cameraPosition, easeFactor } from '../camera-rig.js';
+import { VILLAGE } from '../village-layout.js';
+import { walkObstacles } from '../village-obstacles.js';
+import { createNavigator, BODY_RADIUS } from '../walk.js';
+import { addSky } from './sky.js';
+import { addGround } from './ground.js';
+import { addLights } from './lights.js';
+import { addPaths } from './paths.js';
+import { addPond } from './pond.js';
+import { addTrees } from './trees.js';
+import { addFlowers } from './flowers.js';
+import { addFence } from './fence.js';
+import { addLanterns } from './lanterns.js';
+import { addBenches } from './benches.js';
+import { addTents } from './tents.js';
+import { addChime } from './chime.js';
+import { addFireflies } from './fireflies.js';
+import { addHitAreas } from './hit-areas.js';
+import { addCafe } from './cafe.js';
+import { addBarista } from './barista.js';
+import { addWishTree } from './wish-tree.js';
+import { createOthers } from './others.js';
+import { addSkyLanterns } from './sky-lanterns.js';
+import { addMeeting } from './meeting.js';
+import { createPlayer } from './player.js';
+
+const NIGHT = 0x0b1430;
+const EYE_HEIGHT = 1; // 카메라가 바라보는 높이(동물 몸통쯤)
+
+export function createWorld(canvas, { animalId, nickname }) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // 폰 부담을 줄이려 2배까지만
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(NIGHT);
+  scene.fog = new THREE.FogExp2(NIGHT, 0.011);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
+
+  const sky = addSky(scene);
+  addGround(scene);
+  addLights(scene);
+  addPaths(scene);
+  addTrees(scene);
+  addFlowers(scene);
+  addFence(scene);
+  addLanterns(scene);
+  addBenches(scene);
+  const tents = addTents(scene);
+  const cafe = addCafe(scene);
+  const barista = addBarista(scene);
+  const hitAreas = addHitAreas(scene);
+
+  const obstacles = walkObstacles();
+  const navigator = createNavigator(obstacles, { walkRadius: VILLAGE.walkRadius, bodyRadius: BODY_RADIUS });
+  const player = createPlayer(scene, {
+    animalId, nickname, navigator, obstacles, walkRadius: VILLAGE.walkRadius,
+    start: VILLAGE.spawn, heading: Math.PI, // 광장 쪽(-z)을 본다
+  });
+  // 움직임이 있는 것들: 매 장면마다 update로 시간을 알려 준다.
+  const wishTree = addWishTree(scene);
+  const chime = addChime(scene);
+  const pond = addPond(scene);
+  const skyLanterns = addSkyLanterns(scene);
+  const meeting = addMeeting(scene);
+  const others = createOthers(scene, { setTentLit: tents.setLit });
+  const animated = [sky, pond, skyLanterns, meeting, chime, addFireflies(scene), wishTree];
+
+  let focus = { ...player.getPosition() }; // 카메라가 바라보는 바닥 지점(내 동물을 서서히 따라간다)
+  let lastSeconds = null;
+  let clock = 0; // 마지막으로 받은 시간(알바생 인사 시각에 쓴다)
+  const raycaster = new THREE.Raycaster();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hit = new THREE.Vector3();
+  const pointer = new THREE.Vector2();
+
+  function resize(width, height) {
+    renderer.setSize(width, height, false);
+    camera.aspect = width / Math.max(1, height);
+    camera.updateProjectionMatrix();
+  }
+
+  // rig: 지금 카메라(별똥별이 카메라가 바라보는 쪽 하늘에 나타나게 한다)
+  // input: { move: 키보드로 걷는 방향 {x, z}(길이 1)이나 null, running: 뛰는 중인지, jump: 이번에 점프하는지 }
+  function update(seconds, reducedMotion, rig, input = {}) {
+    const delta = lastSeconds === null ? 0 : Math.min(0.1, seconds - lastSeconds); // 탭이 멈췄다 돌아와도 순간이동하지 않게
+    lastSeconds = seconds;
+    player.setRunning(Boolean(input.running));
+    if (input.jump) player.jump();
+    if (input.move) player.driveBy(input.move, delta, reducedMotion);
+    player.update(delta, seconds, reducedMotion);
+    const me = player.getPosition();
+    const ease = easeFactor(reducedMotion);
+    focus = { x: focus.x + (me.x - focus.x) * ease, z: focus.z + (me.z - focus.z) * ease };
+    animated.forEach((item) => item.update(seconds, reducedMotion, rig));
+    cafe.update(seconds, reducedMotion);
+    others.update(delta, seconds, reducedMotion);
+    barista.update(seconds, reducedMotion, me);
+    clock = seconds;
+  }
+
+  function render(rig) {
+    const target = { x: focus.x, y: EYE_HEIGHT, z: focus.z };
+    const position = cameraPosition(rig, target);
+    camera.position.set(position.x, position.y, position.z);
+    camera.lookAt(target.x, target.y, target.z);
+    renderer.render(scene, camera);
+  }
+
+  // 화면을 눌렀을 때 그 아래 바닥 위치(x, z). 하늘을 눌렀다면 null.
+  function pickGround(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    return raycaster.ray.intersectPlane(ground, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+
+  // 화면을 눌렀을 때 맞은 벤치·텐트({ kind, index }). 아무것도 없으면 null.
+  function pickSpot(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    const [first] = raycaster.intersectObjects(hitAreas, false);
+    return first ? first.object.userData : null;
+  }
+
+  function stats() {
+    const { calls, triangles } = renderer.info.render;
+    return { calls, triangles };
+  }
+
+  return {
+    resize, update, render, stats, pickGround, pickSpot,
+    walkTo: player.walkTo, cancelWalk: player.cancelWalk, sitAt: player.sitAt, enterTent: player.enterTent, standUp: player.standUp,
+    isBusy: player.isBusy, setBreath: player.setBreath, getPlayerPosition: player.getPosition, getPlayerHeight: player.getHeight,
+    setTentLit: tents.setLit,
+    setWishCount: wishTree.setWishCount, setPeers: others.setPeers,
+    ringChime: chime.ring,
+    rippleAt: (point) => pond.ripple(point.x, point.z),
+    floatLantern: () => { const me = player.getPosition(); skyLanterns.float(me.x, me.z); },
+    greet: player.greet,
+    say: player.say,
+    occupiedSpots: others.occupied,
+    greetBarista: () => barista.greetNow(clock),
+    dispose: () => { player.dispose(); others.dispose(); barista.dispose(); renderer.dispose(); },
+  };
+}

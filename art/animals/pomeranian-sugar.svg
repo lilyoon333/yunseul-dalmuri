@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="황설탕 포메">
+  <ellipse cx="50" cy="93" rx="28" ry="5" fill="#000" opacity=".25"/>
+  
+  <circle cx="79" cy="62" r="11" fill="#d8993f"/><circle cx="85" cy="49" r="10" fill="#d8993f"/><circle cx="80" cy="37" r="9" fill="#d8993f"/>
+  <ellipse cx="50" cy="74" rx="26" ry="20" fill="#d8993f"/>
+  <ellipse cx="50" cy="80" rx="13" ry="12" fill="#f6d9a8"/>
+  <circle cx="30" cy="62" r="9" fill="#d8993f"/><circle cx="40" cy="66" r="9" fill="#d8993f"/><circle cx="50" cy="68" r="9" fill="#d8993f"/><circle cx="60" cy="66" r="9" fill="#d8993f"/><circle cx="70" cy="62" r="9" fill="#d8993f"/>
+  <polygon points="30,30 33,8 47,23" fill="#d8993f"/><polygon points="70,30 67,8 53,23" fill="#d8993f"/>
+  <polygon points="34,26 35,14 42,23" fill="#f0a08a"/><polygon points="66,26 65,14 58,23" fill="#f0a08a"/>
+  <circle cx="50" cy="42" r="23" fill="#d8993f"/><circle cx="28" cy="40" r="7" fill="#d8993f"/><circle cx="30" cy="55" r="7" fill="#d8993f"/><circle cx="72" cy="40" r="7" fill="#d8993f"/><circle cx="70" cy="55" r="7" fill="#d8993f"/><circle cx="38" cy="22" r="7" fill="#d8993f"/><circle cx="62" cy="22" r="7" fill="#d8993f"/>
+  <ellipse cx="50" cy="52" rx="9.5" ry="7" fill="#f6d9a8"/>
+  <circle cx="40" cy="42" r="3" fill="#2a2233"/><circle cx="41" cy="41" r="1" fill="#fff"/><circle cx="60" cy="42" r="3" fill="#2a2233"/><circle cx="61" cy="41" r="1" fill="#fff"/>
+  <ellipse cx="50" cy="48.5" rx="3.2" ry="2.4" fill="#2a2233"/>
+  <path d="M46 55 Q50 59 50 52.5 Q50 59 54 55" stroke="#2a2233" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="50" cy="58.5" rx="2.2" ry="2.8" fill="#f59aae"/>
+  <ellipse cx="33" cy="50" rx="5" ry="3" fill="#f6a5a5" opacity="0.6"/><ellipse cx="67" cy="50" rx="5" ry="3" fill="#f6a5a5" opacity="0.6"/>
+  <ellipse cx="40" cy="92" rx="8" ry="4.5" fill="#f6d9a8"/><ellipse cx="60" cy="92" rx="8" ry="4.5" fill="#f6d9a8"/>
+</svg>

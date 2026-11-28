@@ -1,0 +1,87 @@
+// 달무리 연결(마을 화면용): 초대 키가 있을 때만 같은 방 사람들과 함께하고, 모임터에서는 목소리 모임도 이어 준다.
+// 방 정하기·상태 보내기는 together-flow.js, 목소리는 voice/voice-chat.js, 3D는 world(scene.js)가 맡고 여기는 이어 주기만 한다.
+import { SUPABASE } from '../config.js';
+import { createRealtime } from '../realtime.js';
+import { createTogetherFlow, readInviteKey, hasBrokenInviteKey, BROKEN_LINK_NOTICE } from '../together-flow.js';
+import { shouldYieldSeat } from '../seat-conflict.js';
+import { createVoiceChat } from '../voice/voice-chat.js';
+import { browserVoiceTools } from '../voice/voice-browser.js';
+
+// getFlow(): 쉼 흐름(rest-flow). getExtra(): { greetCount, say } 내가 한 인사·인사말. chat: 모임터 시트가 쓰는 { say, voice }.
+// 혼자 마을이면 null, 연결을 시작했으면 { tick, dispose }를 돌려준다.
+export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat }) {
+  const key = readInviteKey(location.search);
+  if (!key) {
+    if (hasBrokenInviteKey(location.search)) hud.setPeople(BROKEN_LINK_NOTICE); // 혼자 마을은 그대로 쓸 수 있다
+    return null;
+  }
+  const selfKey = crypto.randomUUID();
+  const tools = browserVoiceTools();
+  let lastPeers = [];
+  let together = null;
+
+  const voice = tools.supported ? createVoiceChat({
+    selfKey, send: (signal) => together?.signal(signal), ...tools,
+    onStatus: (text) => { const line = root.querySelector('.voice-status'); if (line) line.textContent = text; },
+  }) : null;
+
+  // 앉은 자리·다른 사람이 바뀔 때마다 목소리 연결을 맞춘다. 모임터에서 일어나면 목소리는 바로 꺼진다.
+  let lastVoiceKey = '';
+  function syncVoice() {
+    if (!voice) return;
+    const { spot } = getFlow().getState();
+    if (voice.isOn() && spot?.kind !== 'circle') voice.stop();
+    voice.sync({ mySpot: spot, peers: lastPeers });
+  }
+
+  const getMine = () => {
+    const { mode, spot } = getFlow().getState();
+    const me = world.getPlayerPosition();
+    const resting = mode === 'seated' || mode === 'resting';
+    return {
+      animalId, nickname, x: me.x, z: me.z, mode: resting ? mode : 'walking', ...getExtra(),
+      spot: resting && spot ? { kind: spot.kind, index: spot.index } : null, voice: voice?.isOn() ?? false,
+    };
+  };
+
+  // 다른 사람 목록이 바뀔 때: 그리고, 같은 자리를 동시에 골랐다면 한 쪽이 양보한다
+  const onPeers = (peers) => {
+    lastPeers = peers;
+    world.setPeers(peers);
+    const { spot } = getFlow().getState();
+    if (shouldYieldSeat({ mySpot: spot, selfKey, peers })) getFlow().yieldSeat();
+    syncVoice();
+  };
+
+  together = createTogetherFlow({
+    realtime: createRealtime({ url: SUPABASE.url.replace('https', 'wss'), key: SUPABASE.key }),
+    key, getMine, selfKey, onPeers, onStatus: hud.setPeople, onSignal: (signal) => voice?.handleSignal(signal),
+  });
+
+  if (voice) {
+    chat.voice = {
+      isOn: voice.isOn,
+      async toggle() {
+        if (voice.isOn()) voice.stop();
+        else if (await voice.start()) syncVoice();
+        return voice.isOn();
+      },
+    };
+  }
+
+  return {
+    tick() {
+      together.tick();
+      const { spot } = getFlow().getState();
+      const state = `${spot?.id ?? ''}|${voice?.isOn() ?? false}`;
+      if (state !== lastVoiceKey) { // 내가 앉거나 일어나거나 목소리를 켜고 끌 때
+        lastVoiceKey = state;
+        syncVoice();
+      }
+    },
+    dispose() {
+      voice?.stop();
+      together.dispose();
+    },
+  };
+}

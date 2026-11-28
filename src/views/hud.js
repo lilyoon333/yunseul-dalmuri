@@ -1,0 +1,53 @@
+// 마을 화면 위에 얹는 안내와 버튼: 나가기, 뛰기(켜고 끄기), 점프, 안내 문구.
+import { el } from '../dom.js';
+
+// showStats: 확인용(주소에 ?debug). 그릴 때마다 걸린 그리기 횟수와 초당 장면 수를 보여 준다.
+// onRunToggle(켜짐 여부), onJump(): 폰에서는 키보드가 없어서 화면 버튼으로도 뛰고 점프할 수 있게 한다.
+export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern }) {
+  const exit = el('button', { type: 'button', className: 'hud-button', text: '나가기' });
+  exit.addEventListener('click', onExit);
+  const stats = showStats ? el('p', { className: 'hud-stats' }) : null;
+  const people = el('p', { className: 'hud-people', role: 'status', hidden: '' });
+  const top = el('div', { className: 'hud-top' }, stats ? [exit, people, stats] : [exit, people]);
+
+  const run = el('button', { type: 'button', className: 'hud-round', 'aria-pressed': 'false', text: '뛰기' });
+  run.addEventListener('click', () => {
+    const on = run.getAttribute('aria-pressed') !== 'true';
+    run.setAttribute('aria-pressed', String(on));
+    onRunToggle(on);
+    run.blur(); // 초점이 남아 있으면 Space 점프 키가 이 버튼을 누르게 된다
+  });
+  const jump = el('button', { type: 'button', className: 'hud-round', text: '점프' });
+  jump.addEventListener('click', () => {
+    onJump();
+    jump.blur();
+  });
+  const greet = el('button', { type: 'button', className: 'hud-round', text: '인사' });
+  greet.addEventListener('click', () => {
+    onGreet();
+    greet.blur();
+  });
+  const lantern = el('button', { type: 'button', className: 'hud-round', text: '등불', hidden: '' }); // 연못가에서만 보인다
+  lantern.addEventListener('click', () => {
+    onLantern();
+    lantern.blur();
+  });
+  const actions = el('div', { className: 'hud-actions' }, [lantern, greet, run, jump]);
+
+  const hint = el('p', { className: 'hud-hint', text: '바닥을 눌러도 걸어요 · 방향키(WASD) 걷기 · Shift 뛰기 · Space 점프' });
+
+  return {
+    node: el('div', { className: 'hud' }, [top, actions, hint]),
+    // 같이 있는 사람 안내(달무리). 빈 글이면 숨긴다(혼자 마을일 때).
+    setPeople(text) {
+      people.textContent = text;
+      people.hidden = !text;
+    },
+    setLanternVisible(visible) {
+      if (lantern.hidden === visible) lantern.hidden = !visible;
+    },
+    setStats(text) {
+      if (stats) stats.textContent = text;
+    },
+  };
+}

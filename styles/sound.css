@@ -1,0 +1,38 @@
+/* 쉬는 중 소리 버튼과 소리 고르기. 쉼 화면은 눌림을 막지 않게 해 두어서, 눌러야 하는 것만 pointer-events를 켠다 */
+.rest-sound { pointer-events: auto; background: rgba(11, 20, 48, 0.7); }
+.sound-panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 96px);
+  max-width: 456px;
+  margin: 0 auto;
+  padding: 18px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: rgba(11, 20, 48, 0.94);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+}
+.sound-chips { flex-wrap: wrap; }
+.sound-chips .chip { flex: 1 1 40%; font-size: 1.05rem; }
+
+/* 모임터 인사말 12개: 3칸으로 나란히. 터치하기 편하게 높이를 넉넉히 */
+.say-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.say-chip { font-size: 0.85rem; padding: 0 4px; min-height: 56px; word-break: keep-all; line-height: 1.25; }
+.rest-more summary {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--gold);
+  cursor: pointer;
+}
+.rest-more[open] summary { margin-bottom: 12px; }
+.rest-more-body { display: flex; flex-direction: column; gap: 14px; }
+.sheet { max-height: calc(100% - 24px); overflow-y: auto; }

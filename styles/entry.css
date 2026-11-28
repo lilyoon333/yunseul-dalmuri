@@ -1,0 +1,43 @@
+/* 입구와 동물 고르기. 색은 base.css의 변수를 쓴다. */
+.me-row { display: flex; align-items: center; gap: 12px; }
+.me-avatar { width: 56px; height: 56px; }
+.me-name { flex: 1; color: var(--text-dim); }
+
+.animal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.animal-card {
+  min-height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.1rem;
+}
+.animal-card img { width: 72px; height: 72px; }
+.animal-card[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #1d2f63;
+  box-shadow: 0 0 0 2px var(--gold);
+}
+
+/* 동물이 14종이라 3열로 줄이고, 닉네임 입력 칸을 둔다 */
+.animal-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.animal-card { min-height: 108px; gap: 6px; font-size: 0.95rem; padding: 10px 6px; }
+.animal-card img { width: 60px; height: 60px; }
+
+.nick { display: flex; flex-direction: column; gap: 8px; }
+.nick-label { color: var(--text-dim); font-size: 0.95rem; }
+.nick-row { display: flex; gap: 10px; align-items: stretch; }
+.nick-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+}
+.nick-input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.nick-row .quiet { white-space: nowrap; }

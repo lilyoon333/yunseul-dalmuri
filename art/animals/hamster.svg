@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="햄스터">
+  <ellipse cx="50" cy="93" rx="28" ry="5" fill="#000" opacity=".25"/>
+  
+  <ellipse cx="50" cy="73" rx="26" ry="21" fill="#e8b87a"/>
+  <ellipse cx="50" cy="79" rx="14" ry="13" fill="#fff1da"/>
+  <circle cx="30" cy="27" r="8" fill="#e39a6a"/><circle cx="70" cy="27" r="8" fill="#e39a6a"/>
+  <circle cx="30" cy="28" r="4" fill="#f6b1a8"/><circle cx="70" cy="28" r="4" fill="#f6b1a8"/>
+  <ellipse cx="50" cy="45" rx="25" ry="21" fill="#e8b87a"/>
+  <ellipse cx="32" cy="52" rx="10" ry="9" fill="#f2c593"/><ellipse cx="68" cy="52" rx="10" ry="9" fill="#f2c593"/>
+  <ellipse cx="50" cy="55" rx="9" ry="6.5" fill="#fff1da"/>
+  <circle cx="41" cy="42" r="3" fill="#2a2233"/><circle cx="42" cy="41" r="1" fill="#fff"/><circle cx="59" cy="42" r="3" fill="#2a2233"/><circle cx="60" cy="41" r="1" fill="#fff"/>
+  <ellipse cx="50" cy="49" rx="3" ry="2.2" fill="#f08fa0"/>
+  <path d="M46 56 Q50 60 50 53.5 Q50 60 54 56" stroke="#2a2233" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="40" cy="92" rx="8" ry="4.5" fill="#f6c0b0"/><ellipse cx="60" cy="92" rx="8" ry="4.5" fill="#f6c0b0"/>
+</svg>
