@@ -3,6 +3,8 @@
 import { BENCHES, TENTS, MEETING_SEATS } from '../village-layout.js';
 import { createAnimal } from './animal3d.js';
 import { createNameTag, createBubble } from './nametag.js';
+import { createEmojiPops } from './emoji-pop.js';
+import { createCup } from './cup3d.js';
 import { BUBBLE_SECONDS, phraseAt } from '../chat-lines.js';
 
 const SPEED = 3.2;        // 다른 동물이 걷는 빠르기(내가 뛰는 것보다 느리게, 도착 위치가 늦게 와도 자연스럽게)
@@ -35,14 +37,19 @@ export function createOthers(scene, { setTentLit }) {
     const bubble = createBubble(2.95);
     bubble.sprite.scale.multiplyScalar(0.75);
     animal.group.add(bubble.sprite);
+    const pops = createEmojiPops(animal.group);
+    const cup = createCup();
+    animal.group.add(cup.group);
     scene.add(animal.group);
-    return { animal, tag, bubble, bubbleLeft: 0, x: peer.x, z: peer.z, facing: 0, phase: 0, peer, animalId: peer.animalId, nickname: peer.nickname, greets: peer.greetCount, said: peer.say.count, bowAge: BOW_SECONDS };
+    return { animal, tag, bubble, pops, cup, bubbleLeft: 0, x: peer.x, z: peer.z, facing: 0, phase: 0, peer, animalId: peer.animalId, nickname: peer.nickname, greets: peer.greetCount, said: peer.say.count, bowAge: BOW_SECONDS };
   }
 
   function remove(player) {
     scene.remove(player.animal.group);
     player.tag?.dispose();
     player.bubble.dispose();
+    player.pops.dispose();
+    player.cup.dispose();
     player.animal.dispose();
   }
 
@@ -72,6 +79,7 @@ export function createOthers(scene, { setTentLit }) {
         player.bubbleLeft = BUBBLE_SECONDS;
       }
       player.said = peer.say.count;
+      player.cup.set(peer.drink?.id ?? null); // 상대가 든 음료가 바뀌면 손에 든 컵도 바뀐다
       player.peer = peer;
     }
     for (const [key, player] of players) {
@@ -124,6 +132,8 @@ export function createOthers(scene, { setTentLit }) {
       player.bowAge += delta;
       const bow = player.bowAge < BOW_SECONDS && !sitting && !spot ? Math.sin((player.bowAge / BOW_SECONDS) * Math.PI) : 0;
       player.animal.pose({ phase: player.phase, moving, seconds, reducedMotion, sitting, breath: null, airborne: false, running: false, bow });
+      player.pops.update(delta, reducedMotion);
+      player.cup.update(seconds, reducedMotion);
     }
   }
 
@@ -136,6 +146,11 @@ export function createOthers(scene, { setTentLit }) {
       player.bubble.say(text);
       player.bubbleLeft = BUBBLE_SECONDS;
       return true;
+    },
+    // 같은 방 사람이 이모지 리액션을 보내면 그 사람 동물 머리 위로 띄운다.
+    react(key, emoji) {
+      const player = players.get(key);
+      return player ? player.pops.pop(emoji) : false;
     },
     // 다른 사람이 쓰고 있는 벤치·텐트 번호표(앉을 수 없다, spec R20·R21)
     occupied() {

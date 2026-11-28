@@ -68,15 +68,26 @@ export function addMeeting(scene) {
   fire.add(glow);
   scene.add(fire, ...seats());
 
+  // 불멍: 불이 조금 더 크고 포근하게 비춘다(켜고 끌 때 부드럽게 바뀐다)
+  let cozy = 0;
+  let cozyTarget = 0;
+
   return {
+    setCozy(on) {
+      cozyTarget = on ? 1 : 0;
+    },
     update(seconds, reducedMotion) {
+      cozy += (cozyTarget - cozy) * (reducedMotion ? 1 : 0.05);
       flameMeshes.forEach((flame) => {
         const { phase, base } = flame.userData;
         const flicker = reducedMotion ? 1 : 1 + Math.sin(seconds * 7 + phase) * 0.12 + Math.sin(seconds * 13 + phase * 2) * 0.06;
-        flame.scale.set(1 / Math.sqrt(flicker), flicker * base, 1 / Math.sqrt(flicker));
+        const warm = 1 + cozy * 0.22;
+        flame.scale.set(warm / Math.sqrt(flicker), flicker * base * warm, warm / Math.sqrt(flicker));
       });
-      light.intensity = reducedMotion ? 9 : 8 + Math.sin(seconds * 9) * 1 + Math.sin(seconds * 17) * 0.5;
-      glow.material.opacity = reducedMotion ? 0.16 : 0.14 + Math.sin(seconds * 5) * 0.03;
+      const flickerLight = reducedMotion ? 0 : Math.sin(seconds * 9) * 1 + Math.sin(seconds * 17) * 0.5;
+      light.intensity = 8 + flickerLight + cozy * 7;
+      glow.material.opacity = (reducedMotion ? 0.16 : 0.14 + Math.sin(seconds * 5) * 0.03) + cozy * 0.14;
+      glow.scale.setScalar(1 + cozy * 0.3);
     },
   };
 }

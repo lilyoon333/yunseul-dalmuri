@@ -3,8 +3,11 @@
 import { BENCHES, TENTS, tentDoor, cafeFront, wishTreeFront, chimeFront, seatApproach, MEETING_SEATS, WISH_TREE } from '../village-layout.js';
 import { ARRIVE, findSpot, spotFromHit, initialState, reduce } from '../interact.js';
 import { renderRestSheet } from './rest-sheet.js';
+import { renderCafeSheet } from './cafe-sheet.js';
+import { renderStareOverlay } from './stare-overlay.js';
 import { renderRestOverlay } from './rest-overlay.js';
 import { renderEndPanel } from './end.js';
+import { drinkById } from '../drinks.js';
 import { isNearPond } from '../pond-interact.js';
 
 const BEHIND_BENCH = 1.3; // 일어나서 서는 곳: 벤치 뒤쪽(앞은 연못일 수 있어서)
@@ -21,6 +24,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   let state = initialState();
   let layer = null;
   let overlay = null;
+  let staring = false; // 모닥불 불멍 중(상태 규칙과 별개: 앉은 채로 불만 바라본다)
   let visiting = null; // 'cafe' | 'wish-tree' | 'chime': 시설 앞으로 가는 중(앉기·쉬기와 별개라 상태 규칙에는 넣지 않는다)
 
   const dispatch = (event) => { state = reduce(state, event, world.occupiedSpots()); };
@@ -38,7 +42,14 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
 
   function openSheet() {
     mode('seated');
-    show(renderRestSheet({ kind: state.spot.kind, onStart: startRest, onLeave: stand, onSay: state.spot.kind === 'circle' ? chat.say : undefined, voice: state.spot.kind === 'circle' ? chat.voice : undefined }));
+    show(renderRestSheet({
+      kind: state.spot.kind,
+      onStart: startRest,
+      onLeave: stand,
+      onSay: state.spot.kind === 'circle' ? chat.say : undefined,
+      voice: state.spot.kind === 'circle' ? chat.voice : undefined,
+      onStare: state.spot.kind === 'circle' ? startStaring : undefined,
+    }));
   }
 
   function startRest(minutes) {
@@ -64,6 +75,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
 
   function stand() {
     const { spot } = state;
+    clearStaring();
     dispatch({ type: 'stand' });
     if (spot.kind === 'tent') {
       world.setTentLit(spot.index, false);
@@ -89,19 +101,77 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     openSheet();
   }
 
+  // 카페 앞에 도착했을 때: 알바생이 인사하고, 따뜻한 음료를 고르는 시트가 올라온다.
+  function openCafe() {
+    if (state.mode !== 'walking') return false;
+    mode('cafe');
+    show(renderCafeSheet({ drink: world.getDrink?.() ?? null, onChoose: chooseDrink, onClose: closeCafe }));
+    return true;
+  }
+
+  // 음료를 골랐다: 손에 들고 다니며, 알바생과 내 동물이 한 마디씩 건넨다.
+  function chooseDrink(id) {
+    const item = drinkById(id);
+    if (!item) return false;
+    world.holdDrink(id);
+    world.say(`${item.line} ☕`);
+    world.baristaSay('따뜻할 때 드세요');
+    closeCafe();
+    return true;
+  }
+
+  // 시트를 닫고 다시 걷는다(음료는 그대로 손에 있다).
+  function closeCafe() {
+    if (state.mode !== 'cafe') return;
+    mode('walking');
+    show(null);
+  }
+
+  // 모닥불만 조용히 바라보는 불멍: HUD를 잠시 숨기고 불빛을 포근하게 한다.
+  function startStaring() {
+    if (staring || state.mode !== 'seated' || state.spot.kind !== 'circle') return false;
+    staring = true;
+    world.setCozy(true);
+    mode('staring');
+    show(renderStareOverlay({ onExit: endStaring }));
+    return true;
+  }
+
+  function endStaring() {
+    if (!staring) return;
+    staring = false;
+    world.setCozy(false);
+    mode('seated');
+    openSheet();
+  }
+
+  function clearStaring() {
+    if (!staring) return;
+    staring = false;
+    world.setCozy(false);
+  }
+
+  // 시설 앞으로 걸어간다(카페·소원 나무·종). 도착하면 tick()이 받아 준다.
+  function walkToFacility(kind) {
+    visiting = kind;
+    if (kind === 'chime') sound.box.prime(); // 누른 순간에 소리 장치를 깨워 둔다(도착했을 때 소리가 나게)
+    dispatch({ type: 'walk' });
+    mode('walking');
+    world.walkTo(FRONT_OF[kind]());
+  }
+
   // 화면에서 눌린 곳(clientX, clientY)을 읽는다. 앉았거나 쉬는 동안에는 걷기·자리 고르기를 하지 않는다.
   function handleTap(point) {
-    if (state.mode === 'seated' || state.mode === 'resting' || wish.isOpen()) return;
+    if (staring) return;
+    if (state.mode !== 'walking' && state.mode !== 'approaching') return;
+    if (wish.isOpen()) return;
     const village = { benches: BENCHES, tents: TENTS, seats: MEETING_SEATS };
     const ground = world.pickGround(point.x, point.y);
     // 시설 모양을 직접 맞혔으면 그 시설. 아니면 눌린 바닥이 시설 가까이인지 본다.
     const hit = world.pickSpot(point.x, point.y);
-    visiting = ['cafe', 'wish-tree', 'chime'].includes(hit?.kind) ? hit.kind : null;
-    if (visiting) {
-      if (visiting === 'chime') sound.box.prime(); // 누른 순간에 소리 장치를 깨워 둔다(도착했을 때 소리가 나게)
-      dispatch({ type: 'walk' });
-      mode('walking');
-      world.walkTo(FRONT_OF[visiting]());
+    const facility = ['cafe', 'wish-tree', 'chime'].includes(hit?.kind) ? hit.kind : null;
+    if (facility) {
+      walkToFacility(facility);
       return;
     }
     if (ground && isNearPond(ground)) world.rippleAt(ground); // 연못을 누르면 물결(걷기는 그대로 이어진다)
@@ -123,7 +193,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   // 키보드로 걷기 시작해도 되는지 알려 준다. 쉬는 중이면 안 되고, 가던 중이면 가던 길을 그만두고,
   // 앉아 있거나 텐트 안이면 일어나서 걷는다.
   function allowKeyboardMove() {
-    if (state.mode === 'resting' || wish.isOpen()) return false;
+    if (staring || state.mode === 'resting' || wish.isOpen()) return false;
+    if (state.mode === 'cafe') closeCafe(); // 음료 시트를 닫고 그대로 걷는다
     visiting = null;
     if (state.mode === 'seated') {
       stand();
@@ -140,8 +211,10 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     if (visiting && !world.isBusy()) {
       const arrived = visiting;
       visiting = null;
-      if (arrived === 'cafe') world.greetBarista(); // 가게 앞에 도착(또는 막혀서 멈춤): 알바생이 인사한다
-      else if (arrived === 'chime') {
+      if (arrived === 'cafe') {
+        world.greetBarista(); // 가게 앞에 도착(또는 막혀서 멈춤): 알바생이 인사하고 음료 시트를 연다
+        openCafe();
+      } else if (arrived === 'chime') {
         world.ringChime();
         sound.box.tap();
       } else if (nearTree(world.getPlayerPosition())) wish.open(); // 나무 앞에 닿았을 때만 소원 시트를 연다
@@ -166,5 +239,29 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     if (state.mode === 'seated') stand();
   }
 
-  return { handleTap, tick, allowKeyboardMove, yieldSeat, getState: () => state, dispose: () => { overlay?.dispose(); layer?.remove(); } };
+  // 확인용(?debug): 화면을 누르지 않고도 카페로 가고 모닥불 자리에 앉아 볼 수 있게 한다
+  function visitCafe() {
+    if (state.mode !== 'walking' && state.mode !== 'approaching') return false;
+    walkToFacility('cafe');
+    return true;
+  }
+
+  function sitCircle(index = 0) {
+    if (state.mode !== 'walking' && state.mode !== 'approaching') return false;
+    const seat = MEETING_SEATS[index];
+    if (!seat) return false;
+    const spot = { kind: 'circle', id: seat.id, x: seat.x, z: seat.z, facing: seat.facing, index };
+    dispatch({ type: 'select', spot });
+    mode('approaching');
+    world.walkTo(seatApproach(spot));
+    return true;
+  }
+
+  return {
+    handleTap, tick, allowKeyboardMove, yieldSeat,
+    visitCafe, sitCircle, startStaring,
+    isStaring: () => staring,
+    getState: () => state,
+    dispose: () => { overlay?.dispose(); layer?.remove(); clearStaring(); },
+  };
 }

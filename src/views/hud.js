@@ -1,9 +1,11 @@
-// 마을 화면 위에 얹는 안내와 버튼: 나가기, 뛰기(켜고 끄기), 점프, 안내 문구.
+// 마을 화면 위에 얹는 안내와 버튼: 나가기, 뛰기(켜고 끄기), 점프, 인사, 든 음료 마시기, 이모지 리액션 바.
 import { el } from '../dom.js';
+import { createReactionBar } from './reaction-bar.js';
 
 // showStats: 확인용(주소에 ?debug). 그릴 때마다 걸린 그리기 횟수와 초당 장면 수를 보여 준다.
 // onRunToggle(켜짐 여부), onJump(): 폰에서는 키보드가 없어서 화면 버튼으로도 뛰고 점프할 수 있게 한다.
-export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern }) {
+// onReact(이모지): 이모지 리액션 바. onSip(): 손에 든 따뜻한 음료를 다 마신다.
+export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern, onReact, onSip }) {
   const exit = el('button', { type: 'button', className: 'hud-button', text: '나가기' });
   exit.addEventListener('click', onExit);
   const stats = showStats ? el('p', { className: 'hud-stats' }) : null;
@@ -27,17 +29,26 @@ export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onL
     onGreet();
     greet.blur();
   });
+  // 손에 따뜻한 음료가 있을 때만 보인다(카페에서 받은 뒤)
+  const sip = el('button', { type: 'button', className: 'hud-round hud-sip', text: '마시기', hidden: '' });
+  sip.addEventListener('click', () => {
+    onSip();
+    sip.blur();
+  });
   const lantern = el('button', { type: 'button', className: 'hud-round', text: '등불', hidden: '' }); // 연못가에서만 보인다
   lantern.addEventListener('click', () => {
     onLantern();
     lantern.blur();
   });
-  const actions = el('div', { className: 'hud-actions' }, [lantern, greet, run, jump]);
+  const actions = el('div', { className: 'hud-actions' }, [lantern, sip, greet, run, jump]);
 
   const hint = el('p', { className: 'hud-hint', text: '바닥을 눌러도 걸어요 · 방향키(WASD) 걷기 · Shift 뛰기 · Space 점프' });
+  const reactionBar = createReactionBar({ onReact });
 
   return {
     node: el('div', { className: 'hud' }, [top, actions, hint]),
+    // 채팅창 위에 겹쳐 놓는 이모지 리액션 바(채팅창과 함께 world-dock에 들어간다)
+    reactionBar,
     // 같이 있는 사람 안내(달무리). 빈 글이면 숨긴다(혼자 마을일 때).
     setPeople(text) {
       people.textContent = text;
@@ -45,6 +56,10 @@ export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onL
     },
     setLanternVisible(visible) {
       if (lantern.hidden === visible) lantern.hidden = !visible;
+    },
+    // 손에 든 음료가 있으면 "마시기" 버튼을 보인다
+    setDrinkVisible(visible) {
+      if (sip.hidden !== !visible) sip.hidden = !visible;
     },
     setStats(text) {
       if (stats) stats.textContent = text;

@@ -13,6 +13,7 @@ import { createVisitsApi } from '../visits-api.js';
 import { readInviteKey } from '../together-flow.js';
 import { isAtShore } from '../pond-interact.js';
 import { phraseAt, canSay, cleanChat, canChat, MAX_CHAT_LENGTH } from '../chat-lines.js';
+import { canReact, isReaction } from '../reactions.js';
 import { SUPABASE } from '../config.js';
 import { startTogether } from './together-wire.js';
 import { createChatBox } from './chat-box.js';
@@ -51,6 +52,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let say = { index: -1, count: 0 }; // 내가 마지막으로 한 인사말(번호)과 횟수
   let lastSaidAt = -Infinity;
   let lastChatAt = -Infinity; // 마지막으로 채팅을 보낸 때(연타 방지)
+  let lastReactAt = -Infinity; // 마지막으로 이모지를 보낸 때(연타 방지)
   let chatCount = 0; // 내가 보낸 채팅 수(내 메시지에 붙이는 이름표)
   const hud = createHud({
     onExit: leave,
@@ -59,6 +61,8 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     onJump: () => { jumpTapped = true; },
     onGreet: greet,
     onLantern: () => world?.floatLantern(),
+    onReact: react,
+    onSip: () => world?.sipDrink(),
   });
   const root = el('section', { className: 'world' }, [canvas, loading, hud.node]);
 
@@ -117,6 +121,16 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     if (world?.greet()) greetCount += 1;
   }
 
+  // 이모지 리액션: 내 동물 머리 위에 먼저 띄우고, 같이 있는 마을이면 같은 방에도 알린다(0.45초에 한 번).
+  // 혼자 마을에서도 내 화면에는 그대로 보인다.
+  function react(emoji) {
+    if (!isReaction(emoji) || !canReact({ lastAt: lastReactAt, now: Date.now() })) return false;
+    lastReactAt = Date.now();
+    world?.react(emoji);
+    together?.sendReaction(emoji);
+    return true;
+  }
+
   // 자유 채팅 한 마디: 내 화면 채팅창과 내 동물 말풍선에 먼저 띄우고, 같이 있는 마을이면 같은 방에도 보낸다.
   // 혼자 마을(초대 키 없음)에서도 내 화면에는 그대로 보인다. 0.5초에 한 번까지.
   function sendChat(text) {
@@ -135,6 +149,11 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   function receiveChat({ id, senderKey, nickname: who, text }) {
     chatBox?.addMessage({ id, nickname: who, text });
     world.sayPeer(senderKey, text);
+  }
+
+  // 같은 방 사람이 보낸 이모지: 그 사람 동물 머리 위에 띄운다.
+  function receiveReaction({ senderKey, emoji }) {
+    world?.reactPeer(senderKey, emoji);
   }
 
   // 방향키·WASD가 눌려 있으면 화면 기준 방향으로 걷는다. 쉬는 중에는 걷지 않는다.
@@ -163,6 +182,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       flow.tick();
       together?.tick();
       hud.setLanternVisible(isAtShore(world.getPlayerPosition()));
+      hud.setDrinkVisible(Boolean(world.getDrink()));
       world.render(current);
       frames += 1;
       if (debug && now - since >= 1000) {
@@ -185,12 +205,14 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       // 마을 아래 작은 채팅창: 혼자 마을에서도 내 말은 내 화면에 보인다.
       chatBox = createChatBox({ maxLength: MAX_CHAT_LENGTH, onSend: sendChat });
       chatBox.setNote(readInviteKey(location.search) ? '같이 있는 사람에게 바로 보여요' : '혼자 마을');
-      root.append(chatBox.node);
+      // 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼과 겹치지 않는다)
+      root.append(el('div', { className: 'world-dock' }, [hud.reactionBar, chatBox.node]));
       wish = createWishFlow({ world, root, api: createWishesApi(SUPABASE) });
       flow = createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat });
       together = startTogether({
         hud, world, root, getFlow: () => flow, animalId, nickname, getExtra: () => ({ greetCount, say }), chat,
         onChat: receiveChat,
+        onReaction: receiveReaction,
       });
       keyboard = createKeyboard();
       // 확인용(주소에 ?debug일 때만): 시험 페이지가 내 동물 위치와 상태를 읽을 수 있게 한다
@@ -198,6 +220,8 @@ export function renderWorldView({ animalId, nickname, onExit }) {
         window.__calmDebug = {
           position: world.getPlayerPosition, height: world.getPlayerHeight, mode: () => root.dataset.mode,
           pickSpot: world.pickSpot, pickGround: world.pickGround, walkTo: world.walkTo, standUp: world.standUp, // 확인용(?debug일 때만)
+          react, holdDrink: (id) => world.holdDrink(id), sipDrink: world.sipDrink, getDrink: world.getDrink,
+          visitCafe: flow.visitCafe, sitCircle: flow.sitCircle, isStaring: flow.isStaring,
         };
       }
       resizeObserver = new ResizeObserver(() => world.resize(root.clientWidth, root.clientHeight));

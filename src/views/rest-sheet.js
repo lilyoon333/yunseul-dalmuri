@@ -47,7 +47,8 @@ function phraseButtons(onSay) {
 }
 
 // onSay(번호), voice: 모임터에서만 있다. 인사말 12개 버튼(spec R31)과 목소리 켜고 끄기(R32)를 보여 준다.
-export function renderRestSheet({ kind, onStart, onLeave, onSay, voice }) {
+// onStare(): 모임터에서만 있다. 모닥불만 조용히 바라보는 불멍 모드를 켠다.
+export function renderRestSheet({ kind, onStart, onLeave, onSay, voice, onStare }) {
   let selected = DEFAULT_MINUTES;
   const choices = timerChoices((minutes) => {
     selected = minutes;
@@ -66,16 +67,25 @@ export function renderRestSheet({ kind, onStart, onLeave, onSay, voice }) {
   leave.addEventListener('click', onLeave);
 
   const restPart = [el('p', { className: 'lead', text: '얼마나 쉴까요?' }), choices.group, start];
+
+  // 모닥불 앞: 불만 바라보며 조용히 있는 불멍을 맨 위에 둔다
+  const stare = onStare ? (() => {
+    const button = el('button', { type: 'button', className: 'primary stare-start', text: '🔥 불멍하기' });
+    button.addEventListener('click', onStare);
+    return button;
+  })() : null;
+
   // 모임터: 인사말이 먼저 보이고, 쉼 시간 고르기는 접어 둔다(시트가 화면을 가리지 않게)
   const body = onSay
     ? [
+      ...(stare ? [stare, el('p', { className: 'lead', text: '불만 바라보며 조용히 쉬어요. 화면을 누르면 돌아와요.' })] : []),
       ...voicePanel(voice),
       el('p', { className: 'lead', text: '인사말을 눌러 건네요' }),
       phraseButtons(onSay),
       el('details', { className: 'rest-more' }, [el('summary', { text: '쉬는 시간 정하고 시작하기' }), el('div', { className: 'rest-more-body' }, restPart)]),
       leave,
     ]
-    : [...restPart, leave];
+    : [...(stare ? [stare] : []), ...restPart, leave];
 
   return el('section', { className: 'sheet', 'aria-label': '쉼 준비' }, [
     el('h2', { className: 'sheet-title', tabindex: '-1', 'data-autofocus': '', text: TITLES[kind] }),

@@ -9,8 +9,9 @@ import { browserVoiceTools } from '../voice/voice-browser.js';
 
 // getFlow(): 쉼 흐름(rest-flow). getExtra(): { greetCount, say } 내가 한 인사·인사말. chat: 모임터 시트가 쓰는 { say, voice }.
 // onChat({ id, senderKey, nickname, text }): 같은 방 사람이 보낸 채팅.
-// 혼자 마을이면 null, 연결을 시작했으면 { tick, sendChat, dispose }를 돌려준다.
-export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat, onChat = () => {} }) {
+// onReaction({ senderKey, emoji }): 같은 방 사람이 보낸 이모지 리액션.
+// 혼자 마을이면 null, 연결을 시작했으면 { tick, sendChat, sendReaction, dispose }를 돌려준다.
+export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat, onChat = () => {}, onReaction = () => {} }) {
   const key = readInviteKey(location.search);
   if (!key) {
     if (hasBrokenInviteKey(location.search)) hud.setPeople(BROKEN_LINK_NOTICE); // 혼자 마을은 그대로 쓸 수 있다
@@ -42,6 +43,7 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
     return {
       animalId, nickname, x: me.x, z: me.z, mode: resting ? mode : 'walking', ...getExtra(),
       spot: resting && spot ? { kind: spot.kind, index: spot.index } : null, voice: voice?.isOn() ?? false,
+      drink: world.getDrink(),
     };
   };
 
@@ -56,7 +58,7 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
 
   together = createTogetherFlow({
     realtime: createRealtime({ url: SUPABASE.url.replace('https', 'wss'), key: SUPABASE.key }),
-    key, getMine, selfKey, onPeers, onStatus: hud.setPeople, onSignal: (signal) => voice?.handleSignal(signal), onChat,
+    key, getMine, selfKey, onPeers, onStatus: hud.setPeople, onSignal: (signal) => voice?.handleSignal(signal), onChat, onReaction,
   });
 
   if (voice) {
@@ -82,6 +84,8 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
     },
     // 자유 채팅을 같은 방에 보낸다(방에 아직 못 들어갔으면 보내지 않고 null)
     sendChat: (text) => together.sendChat(text),
+    // 이모지 리액션을 같은 방에 보낸다(방에 아직 못 들어갔으면 보내지 않고 null)
+    sendReaction: (emoji) => together.sendReaction(emoji),
     dispose() {
       voice?.stop();
       together.dispose();

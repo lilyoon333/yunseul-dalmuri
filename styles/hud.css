@@ -48,6 +48,9 @@
 /* 쉼: 상태(data-mode)에 따라 안내와 버튼을 보이고 숨긴다 */
 .world[data-mode="seated"] .hud-hint,
 .world[data-mode="resting"] .hud { display: none; }
+/* 불멍: 모닥불만 바라보도록 HUD와 채팅·리액션을 잠시 숨긴다 */
+.world[data-mode="staring"] .hud,
+.world[data-mode="staring"] .world-dock { display: none; }
 
 .sheet, .panel {
   position: absolute;
@@ -125,15 +128,105 @@
   backdrop-filter: blur(6px);
 }
 .hud-round[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.hud-round[hidden] { display: none; }
+.hud-sip { font-size: 0.82rem; font-weight: 600; color: var(--gold); }
 .world[data-mode="seated"] .hud-actions,
-.world[data-mode="resting"] .hud-actions { display: none; }
+.world[data-mode="resting"] .hud-actions,
+.world[data-mode="cafe"] .hud-actions { display: none; }
 
-/* 마을 하단 작은 채팅창: 달밤 톤의 반투명 창. 오른쪽 폰 버튼(뛰기·점프·인사·등불)과 겹치지 않게 왼쪽에 둔다. */
-.chat-dock {
+/* 마을 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼·안내문과 겹치지 않는다). */
+.world-dock {
   position: absolute;
   left: 12px;
   bottom: calc(env(safe-area-inset-bottom) + 62px);
   width: min(340px, calc(100% - 96px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 3;
+  pointer-events: none; /* 기둥의 빈 자리로는 3D 화면을 계속 누를 수 있게 */
+}
+.world-dock > * { pointer-events: auto; }
+.world[data-mode="seated"] .world-dock,
+.world[data-mode="resting"] .world-dock,
+.world[data-mode="cafe"] .world-dock { display: none; }
+.world[data-mode="cafe"] .hud-hint { display: none; }
+
+/* 이모지 리액션 바: 작은 알약 모양 버튼 다섯 개 */
+.reaction-bar {
+  align-self: flex-start;
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(44, 60, 110, 0.9);
+  background: rgba(11, 20, 48, 0.72);
+  backdrop-filter: blur(8px);
+}
+.reaction-button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.reaction-button:active { background: rgba(217, 184, 114, 0.22); }
+
+/* 불멍 중: 얇은 안내만 남기고 화면 어디를 눌러도 돌아온다 */
+.stare-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 24px);
+  background: radial-gradient(ellipse at 50% 62%, rgba(255, 170, 80, 0.1), rgba(6, 10, 26, 0.45) 72%);
+  cursor: pointer;
+}
+.stare-hint {
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(11, 20, 48, 0.62);
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  animation: stare-fade 2.2s ease-in;
+}
+.stare-stop { background: rgba(11, 20, 48, 0.66); }
+.stare-start { font-size: 1.1rem; }
+@keyframes stare-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 카페: 따뜻한 음료 고르기 */
+.drink-list { display: flex; flex-direction: column; gap: 10px; }
+.drink-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.drink-row[aria-pressed="true"] { border-color: var(--gold); }
+.drink-emoji { font-size: 1.5rem; line-height: 1; }
+.drink-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.drink-name { font-weight: 600; }
+.drink-note { font-size: 0.85rem; color: var(--text-dim); }
+.drink-state { font-size: 0.75rem; color: var(--gold); }
+.drink-hint { font-size: 0.85rem; }
+
+/* 마을 하단 작은 채팅창: 달밤 톤의 반투명 창. world-dock(왼쪽 아래 기둥) 안에서 리액션 바 아래에 놓인다. */
+.chat-dock {
+  position: relative;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;

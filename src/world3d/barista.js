@@ -41,6 +41,7 @@ export function addBarista(scene) {
   let lastGreetAt = -Infinity;
   let hideAt = 0;
   let spoken = 0;
+  let pending = null; // 다음 그리기에서 말풍선으로 띄울 글(카페에서 음료를 고를 때)
 
   function greet(seconds, isFirst) {
     bubble.say(pickLine(Math.random, isFirst));
@@ -52,6 +53,11 @@ export function addBarista(scene) {
   return {
     // playerPosition: 내 위치 {x, z}. 가까이 오면 스스로 인사한다.
     update(seconds, reducedMotion, playerPosition) {
+      if (pending) { // 손님이 고른 음료에 건네는 말
+        bubble.say(pending);
+        hideAt = seconds + BUBBLE_SECONDS;
+        pending = null;
+      }
       animal.pose({ phase: 0, moving: false, seconds, reducedMotion });
       const waving = !reducedMotion && seconds % WAVE_EVERY < WAVE_SECONDS;
       const t = (seconds % WAVE_EVERY) / WAVE_SECONDS;
@@ -65,6 +71,10 @@ export function addBarista(scene) {
     // 손님이 카페를 눌러서 가게 앞까지 왔을 때(쿨다운과 상관없이 인사)
     greetNow(seconds) {
       greet(seconds, spoken === 0);
+    },
+    // 정해진 말을 한 번 띄운다(카페에서 음료를 골랐을 때)
+    say(text) {
+      pending = typeof text === 'string' && text ? text : null;
     },
     lines: CAFE_LINES.length,
     dispose() {

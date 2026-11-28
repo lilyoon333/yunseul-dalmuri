@@ -5,6 +5,8 @@ import { moveWithCollision } from '../slide.js';
 import { grounded, isAirborne, startJump, stepJump } from '../jump.js';
 import { createAnimal } from './animal3d.js';
 import { createNameTag, createBubble } from './nametag.js';
+import { createEmojiPops } from './emoji-pop.js';
+import { createCup } from './cup3d.js';
 import { BUBBLE_SECONDS } from '../chat-lines.js';
 
 const TURN_SPEED = 10;   // 방향을 돌리는 빠르기(클수록 빨리)
@@ -41,6 +43,9 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
   const bubble = createBubble(2.95); // 모임터 인사말(spec R31)
   bubble.sprite.scale.multiplyScalar(0.75);
   animal.group.add(bubble.sprite);
+  const pops = createEmojiPops(animal.group); // 이모지 리액션: 머리 위로 떠올랐다 사라진다
+  const cup = createCup(); // 카페에서 받은 따뜻한 음료
+  animal.group.add(cup.group);
   let bubbleLeft = 0;
 
   let position = { x: start.x, z: start.z };
@@ -173,6 +178,24 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     bubbleLeft = BUBBLE_SECONDS;
   }
 
+  // 이모지 리액션: 머리 위로 떠오른다(혼자 마을에서도 내 화면엔 그대로 보인다)
+  function react(emoji) {
+    return pops.pop(emoji);
+  }
+
+  // 따뜻한 음료를 손에 든다(id가 null이면 내려놓는다)
+  function holdDrink(id) {
+    return cup.set(id ?? null);
+  }
+
+  // 한 모금 마시고 컵을 내려놓는다(고개를 살짝 숙인다)
+  function sip() {
+    if (!cup.get()) return false;
+    bowAge = 0;
+    cup.set(null);
+    return true;
+  }
+
   function update(deltaSeconds, seconds, reducedMotion) {
     bowAge += deltaSeconds;
     if (bubbleLeft > 0) {
@@ -187,6 +210,8 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     animal.pose({ phase, moving, seconds, reducedMotion, sitting, breath, airborne: isAirborne(air), running, bow: bowAge < BOW_SECONDS ? Math.sin((bowAge / BOW_SECONDS) * Math.PI) : 0 });
     driven = false;
     place();
+    pops.update(deltaSeconds, reducedMotion);
+    cup.update(seconds, reducedMotion);
 
     // 도착 표시: 걷는 동안은 또렷하게, 도착하면 서서히 사라진다
     markerLeft = waypoints.length ? MARKER_SECONDS : Math.max(0, markerLeft - deltaSeconds);
@@ -195,12 +220,13 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
   }
 
   return {
-    update, walkTo, driveBy, cancelWalk, jump, greet, say, sitAt, enterTent, standUp,
+    update, walkTo, driveBy, cancelWalk, jump, greet, say, react, holdDrink, sip, sitAt, enterTent, standUp,
     setRunning: (value) => { running = Boolean(value); },
     isBusy: () => waypoints.length > 0 || tween !== null,
     setBreath: (value) => { breath = value; },
     getPosition: () => position,
     getHeight: () => height + air.height,
-    dispose: () => { tag?.dispose(); bubble.dispose(); animal.dispose(); },
+    getDrink: () => cup.get(),
+    dispose: () => { tag?.dispose(); bubble.dispose(); pops.dispose(); cup.dispose(); animal.dispose(); },
   };
 }

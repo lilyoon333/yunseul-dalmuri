@@ -3,6 +3,7 @@
 import { ROOM_CAPACITY, MAX_ROOMS, roomTopic } from './rooms.js';
 import { buildState, readState, shouldSend } from './sync-state.js';
 import { cleanChat, readChat } from './chat-lines.js';
+import { isReaction, readReaction } from './reactions.js';
 import { cleanNickname } from './nickname.js';
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]{6,32}$/;
@@ -21,7 +22,8 @@ export const hasBrokenInviteKey = (search) => new URLSearchParams(search).has('k
 // getMine(): { animalId, nickname, x, z, mode, spot } 내 지금 상태. onPeers(list): 읽은 다른 사람 목록. onStatus(text): 화면에 보일 안내.
 // onSignal(신호): 같은 방 사람이 보낸 목소리 연결 신호(spec R32)
 // onChat({ id, senderKey, nickname, text }): 같은 방 사람이 보낸 채팅(서버에 남지 않는 일회성 메시지).
-export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, onSignal = () => {}, onChat = () => {}, selfKey, now = Date.now }) {
+// onReaction({ senderKey, emoji }): 같은 방 사람이 보낸 이모지 리액션(허용 목록 밖은 버린다).
+export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, onSignal = () => {}, onChat = () => {}, onReaction = () => {}, selfKey, now = Date.now }) {
   const myNickname = () => cleanNickname(getMine().nickname);
   let room = null;
   let lastSent = null;
@@ -54,6 +56,10 @@ export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, 
           if (event === 'chat') {
             const message = readChat(payload, selfKey); // 내가 보낸 것·빈 글·이상한 모양은 버린다
             if (message) onChat(message);
+          }
+          if (event === 'reaction') {
+            const reaction = readReaction(payload, selfKey); // 허용 목록 밖 이모지·내가 보낸 것은 버린다
+            if (reaction) onReaction(reaction);
           }
         },
         onStatus: (status) => {
@@ -105,6 +111,13 @@ export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, 
       // 받는 쪽이 이것으로 중복 표시를 막는다(서버가 다시 보내 줘도 한 번만).
       room.sendBroadcast('chat', { id: `${selfKey.slice(0, 8)}-${now()}`, senderKey: selfKey, nickname: myNickname(), text: clean });
       return clean;
+    },
+    // 이모지 리액션을 같은 방에 보낸다(허용 목록 밖이거나 방에 들어가기 전이면 보내지 않는다).
+    // 내 화면의 이모지는 부른 쪽(world-view)이 먼저 띄우므로, 여기서는 남에게만 보낸다.
+    sendReaction(emoji) {
+      if (!room || !isReaction(emoji)) return null;
+      room.sendBroadcast('reaction', { emoji, senderKey: selfKey });
+      return emoji;
     },
     // 그릴 때마다 부른다. 내 상태가 바뀌었고 2초가 지났을 때만 보낸다.
     tick() {
