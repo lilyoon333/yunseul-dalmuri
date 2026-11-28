@@ -1,5 +1,6 @@
-// 눈 오는 밤: 마을 위로 함박눈이 살랑살랑 내리는 장면. 가벼운 점 파티클 세 겹(총 ~950개)만 쓴다(모바일 부담 없게).
-// 배경 잔눈 → 중간 눈송이 → 가까운 앞눈(보케) 순으로 크고 가까운 눈이 화면을 채워, 밤하늘 별과 헷갈리지 않는다.
+// 눈 오는 밤: 마을 위로 함박눈이 살랑살랑 내리는 장면. 가벼운 점 파티클 네 겹(총 ~990개)만 쓴다(모바일 부담 없게).
+// 배경 잔눈 → 중간 눈송이 → 가까운 앞눈(보케) → 가끔 섞여 내리는 하트 눈 순으로,
+// 크고 가까운 눈이 화면을 채워 밤하늘 별과 헷갈리지 않는다.
 // 분위기 토글(world.setSnow)로 켜고 끈다. 움직임 줄이기에서도 멈추지 않고 0.45배로 잔잔히 내린다.
 import * as THREE from '../../vendor/three/three.module.js';
 import { seededRandom } from '../random.js';
@@ -12,6 +13,7 @@ const LAYERS = [
   { count: 500, size: 0.32, speed: 2.0, spread: 22, opacity: 0.75 }, // 배경 잔눈
   { count: 330, size: 0.52, speed: 2.8, spread: 16, opacity: 0.9 },  // 중간 눈송이
   { count: 120, size: 0.85, speed: 3.6, spread: 11, opacity: 0.95 }, // 가까운 포근한 앞눈(보케)
+  { count: 40, size: 0.8, speed: 2.3, spread: 13, opacity: 0.92, color: 0xffe8f3, heart: true }, // 가끔 섞이는 하트 눈
 ];
 
 const WIND_X = 0.5; // 은은한 대각선 바람(1초에 옆으로 흐르는 거리)
@@ -38,7 +40,47 @@ function createFlakeTexture() {
   return texture;
 }
 
-function createLayer(scene, random, texture, { count, size, speed, spread, opacity }) {
+// 하트 모양 눈: 64x64 캔버스에 베지어 곡선으로 도톰한 하트를 그리고,
+// 바깥은 핑크빛으로 부드럽게 번지고 안쪽은 밝은 흰색인 보송한 하트로 만든다.
+function createHeartTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  function heartPath() {
+    const r = size * 0.3; // 하트 크기(반지름 기준)
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.45);                                   // 아래 꼭짓점
+    ctx.bezierCurveTo(r * 0.12, r * 0.22, r * 0.62, r * 0.3, r * 0.62, -r * 0.12);  // 오른쪽 아래 → 오른쪽 볼
+    ctx.bezierCurveTo(r * 0.62, -r * 0.52, r * 0.12, -r * 0.55, 0, -r * 0.28);       // 오른쪽 볼 → 가운데 골
+    ctx.bezierCurveTo(-r * 0.12, -r * 0.55, -r * 0.62, -r * 0.52, -r * 0.62, -r * 0.12); // 왼쪽 볼
+    ctx.bezierCurveTo(-r * 0.62, r * 0.3, -r * 0.12, r * 0.22, 0, r * 0.45);         // 왼쪽 아래 → 아래 꼭짓점
+    ctx.closePath();
+  }
+
+  function drawHeart(scale, fill, blur) {
+    ctx.save();
+    ctx.translate(size / 2, size / 2 + size * 0.02);
+    ctx.scale(scale, scale);
+    heartPath();
+    ctx.shadowColor = 'rgba(255, 226, 241, 0.9)'; // 테두리가 부드럽게 번지도록
+    ctx.shadowBlur = blur;
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawHeart(1.04, 'rgba(255, 232, 243, 0.5)', 12);  // 바깥 핑크빛 번짐
+  drawHeart(0.98, 'rgba(255, 240, 248, 0.85)', 7);  // 도톰한 몸통
+  drawHeart(0.88, 'rgba(255, 255, 255, 0.98)', 2);  // 밝은 흰 안쪽
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createLayer(scene, random, texture, { count, size, speed, spread, opacity, color = 0xf4f8ff }) {
   const flakes = Array.from({ length: count }, () => ({
     x: (random() * 2 - 1) * spread,
     z: (random() * 2 - 1) * spread,
@@ -53,7 +95,7 @@ function createLayer(scene, random, texture, { count, size, speed, spread, opaci
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const material = new THREE.PointsMaterial({
-    color: 0xf4f8ff, size, map: texture, sizeAttenuation: true,
+    color, size, map: texture, sizeAttenuation: true,
     transparent: true, opacity, depthWrite: false, alphaTest: 0.01,
   });
   const points = new THREE.Points(geometry, material);
@@ -65,8 +107,9 @@ function createLayer(scene, random, texture, { count, size, speed, spread, opaci
 
 export function addSnow(scene) {
   const random = seededRandom(97);
-  const texture = createFlakeTexture();
-  const layers = LAYERS.map((shape) => createLayer(scene, random, texture, shape));
+  const flakeTexture = createFlakeTexture();
+  const heartTexture = createHeartTexture();
+  const layers = LAYERS.map((shape) => createLayer(scene, random, shape.heart ? heartTexture : flakeTexture, shape));
   let enabled = false;
   let lastSeconds = null;
 
@@ -82,7 +125,8 @@ export function addSnow(scene) {
     },
     isEnabled: () => enabled,
     dispose() {
-      texture.dispose();
+      flakeTexture.dispose();
+      heartTexture.dispose();
       for (const layer of layers) {
         layer.geometry.dispose();
         layer.material.dispose();
