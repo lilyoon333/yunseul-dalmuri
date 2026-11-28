@@ -19,6 +19,7 @@ const LAYERS = [
 
 const WIND_X = 0.5; // 은은한 대각선 바람(1초에 옆으로 흐르는 거리)
 const REDUCED_MOTION_SCALE = 0.45; // 움직임 줄이기에서도 이 배속으로 잔잔히 내린다
+const HEART_MAX_SCREEN = 0.11; // 하트는 화면 짧은 변의 11%보다 크게 보이지 않게(카메라 바로 앞을 지나도 얼굴만 한 하트가 되지 않게)
 
 // 동글동글 보송한 원형 눈송이: 64x64 캔버스에 중심 0~20%만 또렷한 흰색으로 두고,
 // 20%~100%는 아주 부드럽게 퍼지며 사라지는 원을 그려 텍스처로 쓴다(딱딱한 원판·점처럼 보이지 않게).
@@ -81,7 +82,7 @@ function createHeartTexture() {
   return texture;
 }
 
-function createLayer(scene, random, texture, { count, size, speed, spread, opacity, color = 0xf4f8ff }) {
+function createLayer(scene, random, texture, { count, size, speed, spread, opacity, color = 0xf4f8ff, heart = false }) {
   const flakes = Array.from({ length: count }, () => ({
     x: (random() * 2 - 1) * spread,
     z: (random() * 2 - 1) * spread,
@@ -102,8 +103,20 @@ function createLayer(scene, random, texture, { count, size, speed, spread, opaci
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false; // 눈을 끄고 켜도 위치를 이어서 계산한다
   points.visible = false;
+  const layer = { flakes, positions, geometry, material, points, spread, opacity, shader: null };
+  // 하트는 가까이 오면 점 크기가 얼굴만 하게 커진다. 점 크기에 화면 기준 상한을 둬서 보통 크기로 보이게 한다.
+  if (heart) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.heartMaxPointSize = { value: 64 };
+      shader.vertexShader = `uniform float heartMaxPointSize;\n${shader.vertexShader}`.replace(
+        '#include <clipping_planes_vertex>',
+        'gl_PointSize = min(gl_PointSize, heartMaxPointSize);\n#include <clipping_planes_vertex>',
+      );
+      layer.shader = shader;
+    };
+  }
   scene.add(points);
-  return { flakes, positions, geometry, material, points, spread, opacity };
+  return layer;
 }
 
 export function addSnow(scene) {
@@ -140,7 +153,13 @@ export function addSnow(scene) {
       lastSeconds = seconds;
       // 움직임 줄이기에서도 멈추지 않고 잔잔히 내리게 한다(속도·흔들림만 0.45배).
       const motion = reducedMotion ? REDUCED_MOTION_SCALE : 1;
-      for (const { flakes, positions, geometry, material, spread, opacity } of layers) {
+      for (const layer of layers) {
+        const { flakes, positions, geometry, material, spread, opacity, shader } = layer;
+        // 하트가 화면을 덮을 만큼 커지지 않도록 점 크기 상한을 지금 화면 크기에 맞춰 준다.
+        if (shader) {
+          const shortest = Math.min(window.innerWidth || 900, window.innerHeight || 700);
+          shader.uniforms.heartMaxPointSize.value = Math.max(40, shortest * HEART_MAX_SCREEN) * (window.devicePixelRatio || 1);
+        }
         for (let i = 0; i < flakes.length; i += 1) {
           const flake = flakes[i];
           // 수직 낙하 + 은은한 대각선 바람. 바닥·옆 경계를 벗어나면 반대쪽에서 다시 들어온다.
