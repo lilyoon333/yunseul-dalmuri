@@ -39,6 +39,6 @@ export function readChat(raw, selfKey) {
   if (!senderKey || senderKey === selfKey) return null;
   const text = cleanChat(raw.text);
   if (!text) return null;
-  const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 40) : `${senderKey}:${Date.now()}:${text}`;
+  const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 64) : `${senderKey}:${Date.now()}:${text}`;
   return { id, senderKey, nickname: cleanNickname(raw.nickname), text };
 }

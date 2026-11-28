@@ -101,7 +101,9 @@ export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, 
     sendChat(text) {
       const clean = cleanChat(text);
       if (!room || !clean) return null;
-      room.sendBroadcast('chat', { id: `${selfKey}:${now()}`, senderKey: selfKey, nickname: myNickname(), text: clean });
+      // id: 보낸 사람 앞 8자 + 보낸 시각. 같은 사람이 연달아 보내도 500ms 제한 때문에 겹치지 않고,
+      // 받는 쪽이 이것으로 중복 표시를 막는다(서버가 다시 보내 줘도 한 번만).
+      room.sendBroadcast('chat', { id: `${selfKey.slice(0, 8)}-${now()}`, senderKey: selfKey, nickname: myNickname(), text: clean });
       return clean;
     },
     // 그릴 때마다 부른다. 내 상태가 바뀌었고 2초가 지났을 때만 보낸다.
