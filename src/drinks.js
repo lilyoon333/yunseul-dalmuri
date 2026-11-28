@@ -4,7 +4,7 @@ export const DRINKS = [
   { id: 'cocoa', name: '따뜻한 코코아', emoji: '🍫', note: '진하고 달콤하게', color: 0x74432a, cold: false, line: '따뜻한 코코아예요' },
   { id: 'citron', name: '유자차', emoji: '🍋', note: '상큼하고 노랗게', color: 0xe0a72e, cold: false, line: '유자차예요' },
   { id: 'chamomile', name: '캐모마일 티', emoji: '🌼', note: '포근하고 은은하게', color: 0xe8d99a, cold: false, line: '캐모마일 티예요' },
-  { id: 'vanilla-latte', name: '아이스 바닐라 라떼', emoji: '🧋', note: '차갑고 달콤하게', color: 0xc9a273, cold: true, line: '아이스 바닐라 라떼예요' },
+  { id: 'vanilla-latte', name: '아이스 바닐라빈 라떼', emoji: '🧋', note: '차갑고 달콤하게', color: 0xc9a273, cold: true, line: '아이스 바닐라빈 라떼예요' },
 ];
 
 export const drinkById = (id) => DRINKS.find((item) => item.id === id) ?? null;
