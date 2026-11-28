@@ -238,7 +238,7 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     cup.group.rotation.x = -0.7 * lift;
     cup.group.rotation.z = cupHomeTilt + 0.22 * lift;
     // 마시는 끝자락에 컵을 내려놓는다(손에서 사라지는 동안 제자리로 돌아와 있다)
-    if (sipT > 0.9 && cup.get()) cup.set(null);
+    if (sipAge < SIP_SECONDS && sipT > 0.9 && cup.get()) cup.set(null);
     animal.pose({
       phase, moving, seconds, reducedMotion, sitting, breath, airborne: isAirborne(air), running,
       bow: bowAge < BOW_SECONDS ? Math.sin((bowAge / BOW_SECONDS) * Math.PI) : 0, sip: lift, nod,
