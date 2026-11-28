@@ -36,7 +36,7 @@ function memoLine(memo, now) {
 }
 
 // onSubmit(text) → { ok, reason }. onClose() → 시트를 닫는다.
-export function renderGuestbookSheet({ onSubmit, onClose, now = Date.now() }) {
+export function renderGuestbookSheet({ onSubmit, onClose, now = Date.now }) {
   const list = el('ul', { className: 'guestbook-list', 'aria-label': '최근 방명록' });
   const empty = el('p', { className: 'guestbook-empty', text: '불러오는 중이에요…' });
   const input = el('input', {
