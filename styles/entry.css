@@ -1,4 +1,19 @@
 /* 입구와 동물 고르기. 색은 base.css의 변수를 쓴다. */
+/* 입구의 제작자 쪽지: 달밤 톤을 해치지 않게 은은한 반투명 카드로, 좁은 폭에서도 읽기 좋게 */
+.home-letter {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid rgba(217, 184, 114, 0.55);
+  border-radius: 16px;
+  background: rgba(20, 34, 74, 0.5);
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+  text-wrap: pretty;
+}
+
 .me-row { display: flex; align-items: center; gap: 12px; }
 .me-avatar { width: 56px; height: 56px; }
 .me-name { flex: 1; color: var(--text-dim); }

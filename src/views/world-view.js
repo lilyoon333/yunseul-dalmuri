@@ -9,6 +9,8 @@ import { worldDirection } from '../keyboard-move.js';
 import { createHud } from './hud.js';
 import { createWishFlow } from './wish-flow.js';
 import { createWishesApi } from '../wishes-api.js';
+import { createVisitsApi } from '../visits-api.js';
+import { readInviteKey } from '../together-flow.js';
 import { isAtShore } from '../pond-interact.js';
 import { phraseAt, canSay } from '../chat-lines.js';
 import { SUPABASE } from '../config.js';
@@ -175,6 +177,8 @@ export function renderWorldView({ animalId, nickname, onExit }) {
         setRig: (rig) => { target = rig; },
         onTap: (point) => flow.handleTap(point),
       });
+      // 마을에 들어온 것을 관리자용 기록에 한 번 남긴다(기다리지 않는다. 실패해도 입장은 그대로).
+      createVisitsApi(SUPABASE).addVisit({ nickname, animalId, roomKey: readInviteKey(location.search) });
       loading.remove();
       startLoop();
     } catch (error) {
