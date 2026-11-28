@@ -25,6 +25,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   let layer = null;
   let overlay = null;
   let staring = false; // 모닥불 불멍 중(상태 규칙과 별개: 앉은 채로 불만 바라본다)
+  let cafeOpen = false; // 카페 음료 시트가 올라와 있는 동안(상태 규칙과 별개)
   let visiting = null; // 'cafe' | 'wish-tree' | 'chime': 시설 앞으로 가는 중(앉기·쉬기와 별개라 상태 규칙에는 넣지 않는다)
 
   const dispatch = (event) => { state = reduce(state, event, world.occupiedSpots()); };
@@ -101,9 +102,10 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     openSheet();
   }
 
-  // 카페 앞에 도착했을 때: 알바생이 인사하고, 따뜻한 음료를 고르는 시트가 올라온다.
+  // 카페 앞에 도착했을 때: 알바생이 인사하고, 음료를 고르는 시트가 올라온다.
   function openCafe() {
-    if (state.mode !== 'walking') return false;
+    if (state.mode !== 'walking' || cafeOpen) return false;
+    cafeOpen = true;
     mode('cafe');
     show(renderCafeSheet({ drink: world.getDrink?.() ?? null, onChoose: chooseDrink, onClose: closeCafe }));
     return true;
@@ -122,7 +124,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
 
   // 시트를 닫고 다시 걷는다(음료는 그대로 손에 있다).
   function closeCafe() {
-    if (state.mode !== 'cafe') return;
+    if (!cafeOpen) return;
+    cafeOpen = false;
     mode('walking');
     show(null);
   }
@@ -162,7 +165,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
 
   // 화면에서 눌린 곳(clientX, clientY)을 읽는다. 앉았거나 쉬는 동안에는 걷기·자리 고르기를 하지 않는다.
   function handleTap(point) {
-    if (staring) return;
+    if (staring || cafeOpen) return;
     if (state.mode !== 'walking' && state.mode !== 'approaching') return;
     if (wish.isOpen()) return;
     const village = { benches: BENCHES, tents: TENTS, seats: MEETING_SEATS };
@@ -194,7 +197,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   // 앉아 있거나 텐트 안이면 일어나서 걷는다.
   function allowKeyboardMove() {
     if (staring || state.mode === 'resting' || wish.isOpen()) return false;
-    if (state.mode === 'cafe') closeCafe(); // 음료 시트를 닫고 그대로 걷는다
+    if (cafeOpen) closeCafe(); // 음료 시트를 닫고 그대로 걷는다
     visiting = null;
     if (state.mode === 'seated') {
       stand();
@@ -261,6 +264,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     handleTap, tick, allowKeyboardMove, yieldSeat,
     visitCafe, sitCircle, startStaring,
     isStaring: () => staring,
+    // 확인용(?debug)
+    isCafeOpen: () => cafeOpen,
     getState: () => state,
     dispose: () => { overlay?.dispose(); layer?.remove(); clearStaring(); },
   };
