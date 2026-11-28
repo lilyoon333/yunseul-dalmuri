@@ -136,12 +136,13 @@
 .world[data-mode="resting"] .hud-actions,
 .world[data-mode="cafe"] .hud-actions { display: none; }
 
-/* 마을 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼·안내문과 겹치지 않는다). */
+/* 마을 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼·안내문과 겹치지 않는다).
+   폰에서 3D 마을을 가리지 않도록 좁게(240px 남짓) 두고, 입력창+보내기 버튼은 그 안에 들어간다. */
 .world-dock {
   position: absolute;
   left: 12px;
   bottom: calc(env(safe-area-inset-bottom) + 62px);
-  width: min(340px, calc(100% - 96px));
+  width: min(240px, calc(100% - 116px));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -154,26 +155,28 @@
 .world[data-mode="cafe"] .world-dock { display: none; }
 .world[data-mode="cafe"] .hud-hint { display: none; }
 
-/* 이모지 리액션 바: 작은 알약 모양 버튼 다섯 개 */
+/* 이모지 리액션 바: 작은 알약 모양 버튼 다섯 개(좁은 화면에서는 버튼이 함께 줄어든다) */
 .reaction-bar {
-  align-self: flex-start;
+  align-self: stretch;
   display: flex;
   gap: 4px;
-  padding: 4px 6px;
+  padding: 4px 5px;
   border-radius: 999px;
   border: 1px solid rgba(44, 60, 110, 0.9);
   background: rgba(11, 20, 48, 0.72);
   backdrop-filter: blur(8px);
 }
 .reaction-button {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: 38px;
+  min-height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   line-height: 1;
   display: grid;
   place-items: center;
