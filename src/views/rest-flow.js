@@ -24,6 +24,7 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   let state = initialState();
   let layer = null;
   let overlay = null;
+  let stareLayer = null; // 불멍 안내 판({ node, dispose })
   let staring = false; // 모닥불 불멍 중(상태 규칙과 별개: 앉은 채로 불만 바라본다)
   let cafeOpen = false; // 카페 음료 시트가 올라와 있는 동안(상태 규칙과 별개)
   let visiting = null; // 'cafe' | 'wish-tree' | 'chime': 시설 앞으로 가는 중(앉기·쉬기와 별개라 상태 규칙에는 넣지 않는다)
@@ -136,14 +137,14 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     staring = true;
     world.setCozy(true);
     mode('staring');
-    show(renderStareOverlay({ onExit: endStaring }));
+    stareLayer = renderStareOverlay({ onExit: endStaring });
+    show(stareLayer.node);
     return true;
   }
 
   function endStaring() {
     if (!staring) return;
-    staring = false;
-    world.setCozy(false);
+    clearStaring();
     mode('seated');
     openSheet();
   }
@@ -151,6 +152,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
   function clearStaring() {
     if (!staring) return;
     staring = false;
+    stareLayer?.dispose();
+    stareLayer = null;
     world.setCozy(false);
   }
 
@@ -267,6 +270,6 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     // 확인용(?debug)
     isCafeOpen: () => cafeOpen,
     getState: () => state,
-    dispose: () => { overlay?.dispose(); layer?.remove(); clearStaring(); },
+    dispose: () => { overlay?.dispose(); stareLayer?.dispose(); layer?.remove(); clearStaring(); },
   };
 }
