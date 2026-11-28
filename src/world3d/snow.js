@@ -1,4 +1,4 @@
-// 눈 오는 밤: 마을 위로 함박눈이 살랑살랑 내리는 장면. 가벼운 점 파티클 네 겹(총 ~990개)만 쓴다(모바일 부담 없게).
+// 눈 오는 밤: 마을 위로 함박눈이 살랑살랑 내리는 장면. 가벼운 점 파티클 네 겹(총 1000개)만 쓴다(모바일 부담 없게).
 // 배경 잔눈 → 중간 눈송이 → 가까운 앞눈(보케) → 가끔 섞여 내리는 하트 눈 순으로,
 // 크고 가까운 눈이 화면을 채워 밤하늘 별과 헷갈리지 않는다.
 // 분위기 토글(world.setSnow)로 켜고 끈다. 움직임 줄이기에서도 멈추지 않고 0.45배로 잔잔히 내린다.
@@ -13,14 +13,14 @@ const LAYERS = [
   { count: 500, size: 0.32, speed: 2.0, spread: 22, opacity: 0.75 }, // 배경 잔눈
   { count: 330, size: 0.52, speed: 2.8, spread: 16, opacity: 0.9 },  // 중간 눈송이
   { count: 120, size: 0.85, speed: 3.6, spread: 11, opacity: 0.95 }, // 가까운 포근한 앞눈(보케)
-  { count: 40, size: 0.8, speed: 2.3, spread: 13, opacity: 0.92, color: 0xffe8f3, heart: true }, // 가끔 섞이는 하트 눈
+  { count: 50, size: 1.45, speed: 2.3, spread: 13, opacity: 0.92, color: 0xffe8f3, heart: true }, // 가끔 섞이는 하트 눈
 ];
 
 const WIND_X = 0.5; // 은은한 대각선 바람(1초에 옆으로 흐르는 거리)
 const REDUCED_MOTION_SCALE = 0.45; // 움직임 줄이기에서도 이 배속으로 잔잔히 내린다
 
-// 동글동글 보송한 눈송이: 64x64 캔버스에 중심~45% 반경은 밝은 흰색을 유지하고,
-// 그 바깥 45%~100%에서 부드럽게 번지며 사라지는 원을 그려 텍스처로 쓴다(점으로 쪼그라들지 않게).
+// 동글동글 보송한 원형 눈송이: 64x64 캔버스에 중심 0~20%만 또렷한 흰색으로 두고,
+// 20%~100%는 아주 부드럽게 퍼지며 사라지는 원을 그려 텍스처로 쓴다(딱딱한 원판·점처럼 보이지 않게).
 function createFlakeTexture() {
   const size = 64;
   const canvas = document.createElement('canvas');
@@ -29,10 +29,11 @@ function createFlakeTexture() {
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
   gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.95)');
-  gradient.addColorStop(0.62, 'rgba(246, 251, 255, 0.72)');
-  gradient.addColorStop(0.82, 'rgba(236, 245, 255, 0.3)');
-  gradient.addColorStop(1, 'rgba(232, 242, 255, 0)');
+  gradient.addColorStop(0.2, 'rgba(255, 255, 255, 0.9)');
+  gradient.addColorStop(0.4, 'rgba(250, 253, 255, 0.55)');
+  gradient.addColorStop(0.62, 'rgba(241, 248, 255, 0.24)');
+  gradient.addColorStop(0.84, 'rgba(236, 244, 255, 0.07)');
+  gradient.addColorStop(1, 'rgba(234, 243, 255, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
   const texture = new THREE.CanvasTexture(canvas);
@@ -40,8 +41,8 @@ function createFlakeTexture() {
   return texture;
 }
 
-// 하트 모양 눈: 64x64 캔버스에 베지어 곡선으로 도톰한 하트를 그리고,
-// 바깥은 핑크빛으로 부드럽게 번지고 안쪽은 밝은 흰색인 보송한 하트로 만든다.
+// 하트 모양 눈: 64x64 캔버스에 베지어 곡선으로 위 두 봉우리와 아래 뾰족한 끝이 또렷한 도톰한 하트를 그리고,
+// 바깥은 핑크빛으로 살짝 번지고 안쪽은 밝은 흰색인 보송한 하트로 만든다(여백을 줄여 캔버스를 꽉 채운다).
 function createHeartTexture() {
   const size = 64;
   const canvas = document.createElement('canvas');
@@ -50,13 +51,13 @@ function createHeartTexture() {
   const ctx = canvas.getContext('2d');
 
   function heartPath() {
-    const r = size * 0.3; // 하트 크기(반지름 기준)
+    const r = size * 0.46; // 하트 크기(반지름 기준)
     ctx.beginPath();
-    ctx.moveTo(0, r * 0.45);                                   // 아래 꼭짓점
-    ctx.bezierCurveTo(r * 0.12, r * 0.22, r * 0.62, r * 0.3, r * 0.62, -r * 0.12);  // 오른쪽 아래 → 오른쪽 볼
-    ctx.bezierCurveTo(r * 0.62, -r * 0.52, r * 0.12, -r * 0.55, 0, -r * 0.28);       // 오른쪽 볼 → 가운데 골
-    ctx.bezierCurveTo(-r * 0.12, -r * 0.55, -r * 0.62, -r * 0.52, -r * 0.62, -r * 0.12); // 왼쪽 볼
-    ctx.bezierCurveTo(-r * 0.62, r * 0.3, -r * 0.12, r * 0.22, 0, r * 0.45);         // 왼쪽 아래 → 아래 꼭짓점
+    ctx.moveTo(0, r * 0.45);                                                          // 아래 뾰족한 끝
+    ctx.bezierCurveTo(r * 0.12, r * 0.2, r * 0.6, r * 0.26, r * 0.6, -r * 0.14);      // 오른쪽 아래 → 오른쪽 볼
+    ctx.bezierCurveTo(r * 0.6, -r * 0.52, r * 0.14, -r * 0.56, 0, -r * 0.26);         // 오른쪽 볼 → 가운데 골
+    ctx.bezierCurveTo(-r * 0.14, -r * 0.56, -r * 0.6, -r * 0.52, -r * 0.6, -r * 0.14); // 왼쪽 볼
+    ctx.bezierCurveTo(-r * 0.6, r * 0.26, -r * 0.12, r * 0.2, 0, r * 0.45);           // 왼쪽 아래 → 아래 뾰족한 끝
     ctx.closePath();
   }
 
@@ -65,16 +66,15 @@ function createHeartTexture() {
     ctx.translate(size / 2, size / 2 + size * 0.02);
     ctx.scale(scale, scale);
     heartPath();
-    ctx.shadowColor = 'rgba(255, 226, 241, 0.9)'; // 테두리가 부드럽게 번지도록
+    ctx.shadowColor = 'rgba(255, 226, 241, 0.85)'; // 테두리만 살짝 번지게
     ctx.shadowBlur = blur;
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.restore();
   }
 
-  drawHeart(1.04, 'rgba(255, 232, 243, 0.5)', 12);  // 바깥 핑크빛 번짐
-  drawHeart(0.98, 'rgba(255, 240, 248, 0.85)', 7);  // 도톰한 몸통
-  drawHeart(0.88, 'rgba(255, 255, 255, 0.98)', 2);  // 밝은 흰 안쪽
+  drawHeart(1, 'rgba(255, 231, 243, 0.95)', 3);    // 도톰한 핑크 하트(윤곽 유지)
+  drawHeart(0.8, 'rgba(255, 248, 252, 0.98)', 1.5); // 밝은 흰 안쪽
   const texture = new THREE.CanvasTexture(canvas);
   texture.needsUpdate = true;
   return texture;
