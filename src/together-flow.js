@@ -2,6 +2,8 @@
 // 키가 없으면 혼자 마을(윤슬)이고, 연결이 끊겨도 혼자 마을은 계속 쓸 수 있다. 서버 연결은 realtime.js가 맡는다.
 import { ROOM_CAPACITY, MAX_ROOMS, roomTopic } from './rooms.js';
 import { buildState, readState, shouldSend } from './sync-state.js';
+import { cleanChat, readChat } from './chat-lines.js';
+import { cleanNickname } from './nickname.js';
 
 const KEY_PATTERN = /^[A-Za-z0-9_-]{6,32}$/;
 
@@ -18,7 +20,9 @@ export const hasBrokenInviteKey = (search) => new URLSearchParams(search).has('k
 
 // getMine(): { animalId, nickname, x, z, mode, spot } 내 지금 상태. onPeers(list): 읽은 다른 사람 목록. onStatus(text): 화면에 보일 안내.
 // onSignal(신호): 같은 방 사람이 보낸 목소리 연결 신호(spec R32)
-export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, onSignal = () => {}, selfKey, now = Date.now }) {
+// onChat({ id, senderKey, nickname, text }): 같은 방 사람이 보낸 채팅(서버에 남지 않는 일회성 메시지).
+export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, onSignal = () => {}, onChat = () => {}, selfKey, now = Date.now }) {
+  const myNickname = () => cleanNickname(getMine().nickname);
   let room = null;
   let lastSent = null;
   let lastAt = -Infinity;
@@ -44,7 +48,14 @@ export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, 
       const joining = realtime.joinRoom({
         topic: roomTopic(key, number),
         selfKey,
-        onBroadcast: (event, payload) => { if (event === 'voice' && room === joining) onSignal(payload); },
+        onBroadcast: (event, payload) => {
+          if (room !== joining) return;
+          if (event === 'voice') onSignal(payload);
+          if (event === 'chat') {
+            const message = readChat(payload, selfKey); // 내가 보낸 것·빈 글·이상한 모양은 버린다
+            if (message) onChat(message);
+          }
+        },
         onStatus: (status) => {
           // 서버는 내가 상태를 한 번 보내야 방 사람 목록을 알려 준다. 동물 정보가 없는 확인용 신호라 다른 사람 화면에는 보이지 않는다.
           if (status === 'joined') joining.track({ probe: 1 });
@@ -85,6 +96,14 @@ export function createTogetherFlow({ realtime, key, getMine, onPeers, onStatus, 
   return {
     // 목소리 연결 신호를 같은 방에 보낸다(들어간 방이 없으면 보내지 않는다)
     signal: (message) => room?.sendBroadcast('voice', message),
+    // 자유 채팅을 같은 방에 보낸다. 방에 들어가기 전이거나 빈 글이면 보내지 않고 null.
+    // 내 화면의 채팅창·말풍선은 부른 쪽(world-view)이 먼저 띄우므로, 여기서는 남에게만 보낸다.
+    sendChat(text) {
+      const clean = cleanChat(text);
+      if (!room || !clean) return null;
+      room.sendBroadcast('chat', { id: `${selfKey}:${now()}`, senderKey: selfKey, nickname: myNickname(), text: clean });
+      return clean;
+    },
     // 그릴 때마다 부른다. 내 상태가 바뀌었고 2초가 지났을 때만 보낸다.
     tick() {
       const changed = !sameState(buildState(getMine()), lastSent);

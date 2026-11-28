@@ -129,6 +129,14 @@ export function createOthers(scene, { setTentLit }) {
 
   return {
     setPeers, update, count: () => players.size,
+    // 같은 방 사람이 채팅을 보내면 그 사람 동물 머리 위에 BUBBLE_SECONDS 동안 띄운다.
+    say(key, text) {
+      const player = players.get(key);
+      if (!player || !text) return false;
+      player.bubble.say(text);
+      player.bubbleLeft = BUBBLE_SECONDS;
+      return true;
+    },
     // 다른 사람이 쓰고 있는 벤치·텐트 번호표(앉을 수 없다, spec R20·R21)
     occupied() {
       const ids = new Set();

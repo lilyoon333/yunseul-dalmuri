@@ -12,9 +12,10 @@ import { createWishesApi } from '../wishes-api.js';
 import { createVisitsApi } from '../visits-api.js';
 import { readInviteKey } from '../together-flow.js';
 import { isAtShore } from '../pond-interact.js';
-import { phraseAt, canSay } from '../chat-lines.js';
+import { phraseAt, canSay, cleanChat, canChat, MAX_CHAT_LENGTH } from '../chat-lines.js';
 import { SUPABASE } from '../config.js';
 import { startTogether } from './together-wire.js';
+import { createChatBox } from './chat-box.js';
 import { createSoundBox } from '../sound/sound-box.js';
 import { createEarphoneStore } from '../earphone-store.js';
 
@@ -49,6 +50,8 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let greetCount = 0; // 내가 인사한 횟수(다른 사람 화면에서 고개를 숙이게 알려 준다)
   let say = { index: -1, count: 0 }; // 내가 마지막으로 한 인사말(번호)과 횟수
   let lastSaidAt = -Infinity;
+  let lastChatAt = -Infinity; // 마지막으로 채팅을 보낸 때(연타 방지)
+  let chatCount = 0; // 내가 보낸 채팅 수(내 메시지에 붙이는 이름표)
   const hud = createHud({
     onExit: leave,
     showStats: debug,
@@ -63,6 +66,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let world = null;
   let flow = null;
   let wish = null;
+  let chatBox = null;
   const sound = { box: createSoundBox(), earphone: createEarphoneStore() };
   let together = null;
   let detachInput = () => {};
@@ -113,6 +117,26 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     if (world?.greet()) greetCount += 1;
   }
 
+  // 자유 채팅 한 마디: 내 화면 채팅창과 내 동물 말풍선에 먼저 띄우고, 같이 있는 마을이면 같은 방에도 보낸다.
+  // 혼자 마을(초대 키 없음)에서도 내 화면에는 그대로 보인다. 0.5초에 한 번까지.
+  function sendChat(text) {
+    const clean = cleanChat(text);
+    if (!clean) return false;
+    if (!canChat({ lastAt: lastChatAt, now: Date.now() })) return false;
+    lastChatAt = Date.now();
+    chatCount += 1;
+    world.say(clean);
+    chatBox?.addMessage({ id: `me-${chatCount}`, nickname, text: clean, mine: true });
+    together?.sendChat(clean);
+    return true;
+  }
+
+  // 같은 방 사람이 보낸 채팅: 그 사람 동물 머리 위에 말풍선을 띄우고 채팅창에 한 줄 더한다.
+  function receiveChat({ id, senderKey, nickname: who, text }) {
+    chatBox?.addMessage({ id, nickname: who, text });
+    world.sayPeer(senderKey, text);
+  }
+
   // 방향키·WASD가 눌려 있으면 화면 기준 방향으로 걷는다. 쉬는 중에는 걷지 않는다.
   function keyboardMove() {
     const axis = keyboard.axis();
@@ -158,9 +182,16 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       const { createWorld } = await import('../world3d/scene.js');
       if (!alive) return;
       world = createWorld(canvas, { animalId, nickname });
+      // 마을 아래 작은 채팅창: 혼자 마을에서도 내 말은 내 화면에 보인다.
+      chatBox = createChatBox({ maxLength: MAX_CHAT_LENGTH, onSend: sendChat });
+      chatBox.setNote(readInviteKey(location.search) ? '같이 있는 사람에게 바로 보여요' : '혼자 마을');
+      root.append(chatBox.node);
       wish = createWishFlow({ world, root, api: createWishesApi(SUPABASE) });
       flow = createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat });
-      together = startTogether({ hud, world, root, getFlow: () => flow, animalId, nickname, getExtra: () => ({ greetCount, say }), chat });
+      together = startTogether({
+        hud, world, root, getFlow: () => flow, animalId, nickname, getExtra: () => ({ greetCount, say }), chat,
+        onChat: receiveChat,
+      });
       keyboard = createKeyboard();
       // 확인용(주소에 ?debug일 때만): 시험 페이지가 내 동물 위치와 상태를 읽을 수 있게 한다
       if (debug) {

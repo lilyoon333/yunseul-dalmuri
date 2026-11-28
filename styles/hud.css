@@ -127,3 +127,81 @@
 .hud-round[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
 .world[data-mode="seated"] .hud-actions,
 .world[data-mode="resting"] .hud-actions { display: none; }
+
+/* 마을 하단 작은 채팅창: 달밤 톤의 반투명 창. 오른쪽 폰 버튼(뛰기·점프·인사·등불)과 겹치지 않게 왼쪽에 둔다. */
+.chat-dock {
+  position: absolute;
+  left: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 62px);
+  width: min(340px, calc(100% - 96px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(44, 60, 110, 0.9);
+  background: rgba(11, 20, 48, 0.72);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 0.9rem;
+  z-index: 3;
+}
+.chat-head { display: flex; align-items: center; gap: 8px; }
+.chat-title { margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--gold); }
+.chat-note { margin: 0; flex: 1; min-width: 0; font-size: 0.75rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-note[hidden] { display: none; }
+.chat-toggle {
+  margin-left: auto;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+}
+.chat-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chat-log {
+  max-height: min(28vh, 190px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.chat-line { margin: 0; line-height: 1.45; word-break: break-word; overflow-wrap: anywhere; }
+.chat-line.is-mine { color: var(--gold); }
+.chat-who { color: var(--text-dim); }
+.chat-line.is-mine .chat-who { color: var(--gold); opacity: 0.85; }
+.chat-empty { margin: 0; font-size: 0.8rem; color: var(--text-dim); }
+.chat-form { display: flex; gap: 6px; }
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(20, 34, 74, 0.7);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.chat-input::placeholder { color: var(--text-dim); }
+.chat-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.chat-send {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.chat-dock.is-collapsed .chat-log { display: none; }
+/* 앉거나 쉬는 중에는 아래 시트가 채팅창 자리를 쓴다 */
+.world[data-mode="seated"] .chat-dock,
+.world[data-mode="resting"] .chat-dock { display: none; }

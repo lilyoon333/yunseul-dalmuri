@@ -41,6 +41,7 @@ export function createRealtime({
     }
 
     socket.onopen = () => {
+      // self: false — 내가 보낸 브로드캐스트는 서버가 나에게 돌려주지 않는다(채팅이 두 번 보이지 않게).
       send({ topic, event: 'phx_join', payload: { config: { broadcast: { ack: false, self: false }, presence: { key: selfKey }, private: false }, access_token: key } });
       timer = setTimer(() => send({ topic: 'phoenix', event: 'heartbeat', payload: {} }), HEARTBEAT_MS);
     };

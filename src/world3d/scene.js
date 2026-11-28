@@ -140,6 +140,7 @@ export function createWorld(canvas, { animalId, nickname }) {
     floatLantern: () => { const me = player.getPosition(); skyLanterns.float(me.x, me.z); },
     greet: player.greet,
     say: player.say,
+    sayPeer: (key, text) => others.say(key, text),
     occupiedSpots: others.occupied,
     greetBarista: () => barista.greetNow(clock),
     dispose: () => { player.dispose(); others.dispose(); barista.dispose(); renderer.dispose(); },

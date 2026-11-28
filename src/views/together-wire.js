@@ -8,8 +8,9 @@ import { createVoiceChat } from '../voice/voice-chat.js';
 import { browserVoiceTools } from '../voice/voice-browser.js';
 
 // getFlow(): 쉼 흐름(rest-flow). getExtra(): { greetCount, say } 내가 한 인사·인사말. chat: 모임터 시트가 쓰는 { say, voice }.
-// 혼자 마을이면 null, 연결을 시작했으면 { tick, dispose }를 돌려준다.
-export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat }) {
+// onChat({ id, senderKey, nickname, text }): 같은 방 사람이 보낸 채팅.
+// 혼자 마을이면 null, 연결을 시작했으면 { tick, sendChat, dispose }를 돌려준다.
+export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat, onChat = () => {} }) {
   const key = readInviteKey(location.search);
   if (!key) {
     if (hasBrokenInviteKey(location.search)) hud.setPeople(BROKEN_LINK_NOTICE); // 혼자 마을은 그대로 쓸 수 있다
@@ -55,7 +56,7 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
 
   together = createTogetherFlow({
     realtime: createRealtime({ url: SUPABASE.url.replace('https', 'wss'), key: SUPABASE.key }),
-    key, getMine, selfKey, onPeers, onStatus: hud.setPeople, onSignal: (signal) => voice?.handleSignal(signal),
+    key, getMine, selfKey, onPeers, onStatus: hud.setPeople, onSignal: (signal) => voice?.handleSignal(signal), onChat,
   });
 
   if (voice) {
@@ -79,6 +80,8 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
         syncVoice();
       }
     },
+    // 자유 채팅을 같은 방에 보낸다(방에 아직 못 들어갔으면 보내지 않고 null)
+    sendChat: (text) => together.sendChat(text),
     dispose() {
       voice?.stop();
       together.dispose();
