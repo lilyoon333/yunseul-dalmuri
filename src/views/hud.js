@@ -1,16 +1,43 @@
-// 마을 화면 위에 얹는 안내와 버튼: 나가기, 뛰기(켜고 끄기), 점프, 인사, 든 음료 마시기, 이모지 리액션 바.
+// 마을 화면 위에 얹는 안내와 버튼: 나가기, 방명록, 밤 분위기(맑은 밤/눈 오는 밤), 뛰기(켜고 끄기), 점프, 인사,
+// 든 음료 마시기, 이모지 리액션 바.
 import { el } from '../dom.js';
 import { createReactionBar } from './reaction-bar.js';
 
 // showStats: 확인용(주소에 ?debug). 그릴 때마다 걸린 그리기 횟수와 초당 장면 수를 보여 준다.
 // onRunToggle(켜짐 여부), onJump(): 폰에서는 키보드가 없어서 화면 버튼으로도 뛰고 점프할 수 있게 한다.
 // onReact(이모지): 이모지 리액션 바. onSip(): 손에 든 따뜻한 음료를 다 마신다.
-export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern, onReact, onSip }) {
+// onGuestbook(): 오늘의 방명록 시트를 연다. onSnowToggle(켜짐 여부): 눈 오는 밤 분위기를 켜고 끈다.
+export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern, onReact, onSip, onGuestbook, onSnowToggle }) {
   const exit = el('button', { type: 'button', className: 'hud-button', text: '나가기' });
   exit.addEventListener('click', onExit);
   const stats = showStats ? el('p', { className: 'hud-stats' }) : null;
   const people = el('p', { className: 'hud-people', role: 'status', hidden: '' });
-  const top = el('div', { className: 'hud-top' }, stats ? [exit, people, stats] : [exit, people]);
+
+  // 작은 알약 버튼 두 개: 방명록과 밤 분위기. 나가기 옆 오른쪽 위에 나란히 둔다(아래 버튼들과 겹치지 않는다).
+  const guestbook = el('button', { type: 'button', className: 'hud-pill', text: '📝 방명록' });
+  guestbook.addEventListener('click', () => {
+    onGuestbook();
+    guestbook.blur(); // 초점이 남아 Space 점프 키가 이 버튼을 누르지 않게
+  });
+  // 지금 눌러서 바꿀 분위기를 보여 준다: 맑은 밤이면 "❄️ 눈 오는 밤", 눈이 오면 "🌙 맑은 밤".
+  const snow = el('button', {
+    type: 'button', className: 'hud-pill hud-snow', 'aria-pressed': 'false',
+    text: '❄️ 눈 오는 밤', 'aria-label': '눈 오는 밤으로 바꾸기', title: '눈 오는 밤으로 바꾸기',
+  });
+  let snowing = false;
+  snow.addEventListener('click', () => {
+    snowing = !snowing;
+    snow.setAttribute('aria-pressed', String(snowing));
+    snow.textContent = snowing ? '🌙 맑은 밤' : '❄️ 눈 오는 밤';
+    const label = snowing ? '맑은 밤으로 바꾸기' : '눈 오는 밤으로 바꾸기';
+    snow.setAttribute('aria-label', label);
+    snow.title = label;
+    onSnowToggle(snowing);
+    snow.blur();
+  });
+  const pills = el('div', { className: 'hud-pills' }, [guestbook, snow]);
+  const topRight = el('div', { className: 'hud-top-right' }, stats ? [pills, people, stats] : [pills, people]);
+  const top = el('div', { className: 'hud-top' }, [exit, topRight]);
 
   const run = el('button', { type: 'button', className: 'hud-round', 'aria-pressed': 'false', text: '뛰기' });
   run.addEventListener('click', () => {

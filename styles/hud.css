@@ -17,6 +17,30 @@
   background: rgba(20, 34, 74, 0.8);
   backdrop-filter: blur(6px);
 }
+.hud-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+/* 작은 알약 버튼(방명록·밤 분위기): 오른쪽 위에 나란히, 폰에서도 3D 화면을 거의 가리지 않는다 */
+.hud-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.hud-pill {
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(20, 34, 74, 0.8);
+  backdrop-filter: blur(6px);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hud-pill[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); border-color: var(--gold); }
+.hud-pill:active { background: rgba(217, 184, 114, 0.24); }
 .hud-people {
   margin: 0;
   padding: 8px 12px;
@@ -153,6 +177,9 @@
 .world[data-mode="seated"] .world-dock,
 .world[data-mode="resting"] .world-dock,
 .world[data-mode="cafe"] .world-dock { display: none; }
+/* 시트(소원 나무·카페·방명록)가 열린 동안에는 아래 시트와 겹치지 않게 채팅창·리액션 바를 숨긴다 */
+.world[data-sheet="open"] .world-dock,
+.world:has(.sheet) .world-dock { display: none; }
 .world[data-mode="cafe"] .hud-hint { display: none; }
 
 /* 이모지 리액션 바: 작은 알약 모양 버튼 다섯 개(좁은 화면에서는 버튼이 함께 줄어든다) */

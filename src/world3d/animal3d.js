@@ -26,8 +26,9 @@ export function createAnimal(animalId) {
 
   // phase: 걸음 위상(걸을수록 커진다), moving: 걷는 중인지, seconds: 숨쉬기용 시간,
   // sitting: 앉아 있는지, breath: 쉬는 중 숨쉬기 정도(0~1, 없으면 null),
-  // airborne: 점프로 떠 있는지, running: 뛰는 중인지, bow: 인사로 고개를 숙인 정도(0~1)
-  function pose({ phase, moving, seconds, reducedMotion, sitting = false, breath = null, airborne = false, running = false, bow = 0 }) {
+  // airborne: 점프로 떠 있는지, running: 뛰는 중인지, bow: 인사로 고개를 숙인 정도(0~1),
+  // sip: 음료를 입 쪽으로 올린 정도(0~1, 살짝 기대는 자세), nod: 마시며 고개를 까딱인 각도
+  function pose({ phase, moving, seconds, reducedMotion, sitting = false, breath = null, airborne = false, running = false, bow = 0, sip = 0, nod = 0 }) {
     if (sitting) {
       body.position.y = 0;
       body.rotation.set(-0.1, 0, 0); // 뒤로 살짝 기대 앉는다
@@ -49,7 +50,7 @@ export function createAnimal(animalId) {
     }
     const active = moving && !reducedMotion;
     const sprint = running && active; // 뛸 때는 몸을 앞으로 숙이고 발을 더 크게 내딛는다
-    body.rotation.x = (sprint ? 0.12 : 0) + bow * 0.6;
+    body.rotation.x = (sprint ? 0.12 : 0) + bow * 0.6 - sip * 0.16 + nod;
     const swing = active ? Math.sin(phase) : 0;
     const reach = sprint ? 0.26 : 0.16;
     body.position.y = active ? Math.abs(Math.sin(phase)) * (sprint ? 0.1 : 0.07) : 0;

@@ -15,12 +15,30 @@ const MARKER_SECONDS = 0.9;
 const SEAT_HEIGHT = 0.44; // 벤치 판 위에 몸이 얹히는 높이
 const SETTLE_SECONDS = 0.55; // 앉거나 텐트에 들어갈 때 걸리는 시간
 const BOW_SECONDS = 1.1;     // 인사로 고개를 숙였다 드는 시간
+const SIP_SECONDS = 1.1;     // 한 모금 마시는 시간(컵을 입 쪽으로 올렸다 내린다)
 const DOOR_THRESHOLD = 1.5;  // 텐트 중심에서 문턱까지의 거리(텐트 깊이의 절반보다 조금 바깥)
 
 // 두 각도 사이를 가까운 쪽으로 돌린다(예: 350도 → 10도는 20도만 돈다)
 function turnToward(current, target, amount) {
   const gap = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + gap * Math.min(1, amount);
+}
+
+// 마시기 동작: 앞 35%에서 컵을 올리고, 가운데 동안 입에 대고, 뒤 25%에서 내린다.
+function sipLift(t) {
+  if (t < 0.35) {
+    const k = t / 0.35;
+    return k * k * (3 - 2 * k);
+  }
+  if (t < 0.75) return 1;
+  const k = (t - 0.75) / 0.25;
+  return 1 - k * k * (3 - 2 * k);
+}
+
+// 마시는 동안 고개를 두 번 살짝 까딱인다(컵이 입에 닿은 동안만).
+function sipNod(t) {
+  if (t < 0.35 || t > 0.8) return 0;
+  return Math.sin(((t - 0.35) / 0.45) * Math.PI * 2) * 0.05;
 }
 
 function createMarker() {
@@ -46,6 +64,9 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
   const pops = createEmojiPops(animal.group); // 이모지 리액션: 머리 위로 떠올랐다 사라진다
   const cup = createCup(); // 카페에서 받은 따뜻한 음료
   animal.group.add(cup.group);
+  // 컵을 들고 있는 기본 자리(마실 때는 여기서 입 쪽으로 올린다)
+  const cupHome = cup.group.position.clone();
+  const cupHomeTilt = cup.group.rotation.z;
   let bubbleLeft = 0;
 
   let position = { x: start.x, z: start.z };
@@ -61,6 +82,7 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
   let air = grounded(); // 점프로 떠 있는 높이와 속도
   let tween = null; // 앉기·텐트 들어가기·일어나기 같은 짧은 이동
   let bowAge = BOW_SECONDS; // 인사한 뒤 지난 시간(BOW_SECONDS 이상이면 인사 끝)
+  let sipAge = SIP_SECONDS; // 한 모금 마신 뒤 지난 시간(SIP_SECONDS 이상이면 마시기 끝)
 
   function place() {
     animal.group.position.set(position.x, height + air.height, position.z);
@@ -188,16 +210,17 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     return cup.set(id ?? null);
   }
 
-  // 한 모금 마시고 컵을 내려놓는다(고개를 살짝 숙인다)
+  // 한 모금 마신다: 고개를 숙이는 대신 컵을 입 쪽으로 올려 살짝 기대며 마시고, 끝나면 컵을 내려놓는다.
   function sip() {
-    if (!cup.get()) return false;
-    bowAge = 0;
-    cup.set(null);
+    if (!cup.get() || sitting || tween || sipAge < SIP_SECONDS) return false;
+    sipAge = 0;
+    pops.pop('😋'); // 머리 위에 귀엽게 한 번
     return true;
   }
 
   function update(deltaSeconds, seconds, reducedMotion) {
     bowAge += deltaSeconds;
+    if (sipAge < SIP_SECONDS) sipAge = Math.min(SIP_SECONDS, sipAge + deltaSeconds);
     if (bubbleLeft > 0) {
       bubbleLeft -= deltaSeconds;
       if (bubbleLeft <= 0) bubble.hide();
@@ -207,7 +230,19 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     if (sitting || tween) air = grounded();
     else air = stepJump(air, deltaSeconds);
     const moving = waypoints.length > 0 || driven;
-    animal.pose({ phase, moving, seconds, reducedMotion, sitting, breath, airborne: isAirborne(air), running, bow: bowAge < BOW_SECONDS ? Math.sin((bowAge / BOW_SECONDS) * Math.PI) : 0 });
+    // 마시기: 컵을 입 쪽으로 올렸다가 내리는 정도(0~1). 움직임 줄이기에서는 올린 자세로 가만히 둔다.
+    const sipT = Math.min(1, sipAge / SIP_SECONDS);
+    const lift = sipAge >= SIP_SECONDS ? 0 : reducedMotion ? 1 : sipLift(sipT);
+    const nod = reducedMotion ? 0 : sipNod(sipT);
+    cup.group.position.set(cupHome.x - 0.26 * lift, cupHome.y + 0.24 * lift, cupHome.z + 0.06 * lift);
+    cup.group.rotation.x = -0.7 * lift;
+    cup.group.rotation.z = cupHomeTilt + 0.22 * lift;
+    // 마시는 끝자락에 컵을 내려놓는다(손에서 사라지는 동안 제자리로 돌아와 있다)
+    if (sipT > 0.9 && cup.get()) cup.set(null);
+    animal.pose({
+      phase, moving, seconds, reducedMotion, sitting, breath, airborne: isAirborne(air), running,
+      bow: bowAge < BOW_SECONDS ? Math.sin((bowAge / BOW_SECONDS) * Math.PI) : 0, sip: lift, nod,
+    });
     driven = false;
     place();
     pops.update(deltaSeconds, reducedMotion);

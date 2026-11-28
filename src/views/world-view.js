@@ -10,6 +10,8 @@ import { createHud } from './hud.js';
 import { createWishFlow } from './wish-flow.js';
 import { createWishesApi } from '../wishes-api.js';
 import { createVisitsApi } from '../visits-api.js';
+import { createGuestbookFlow } from './guestbook-flow.js';
+import { createGuestbookApi } from '../guestbook-api.js';
 import { readInviteKey } from '../together-flow.js';
 import { isAtShore } from '../pond-interact.js';
 import { phraseAt, canSay, cleanChat, canChat, MAX_CHAT_LENGTH } from '../chat-lines.js';
@@ -63,13 +65,24 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     onLantern: () => world?.floatLantern(),
     onReact: react,
     onSip: () => world?.sipDrink(),
+    onGuestbook: () => guestbook?.open(),
+    onSnowToggle: (on) => world?.setSnow(on),
   });
   const root = el('section', { className: 'world' }, [canvas, loading, hud.node]);
+
+  // 시트(소원 나무·카페·방명록)가 열려 있는 동안에는 왼쪽 아래 채팅창·리액션 바를 숨긴다(시트와 겹치지 않게).
+  // :has()를 지원하지 않는 브라우저도 있으니 data-sheet="open"을 함께 토글한다.
+  const sheetWatcher = new MutationObserver(() => {
+    if (root.querySelector('.sheet')) root.dataset.sheet = 'open';
+    else delete root.dataset.sheet;
+  });
+  sheetWatcher.observe(root, { childList: true, subtree: true });
 
   let alive = true;
   let world = null;
   let flow = null;
   let wish = null;
+  let guestbook = null;
   let chatBox = null;
   const sound = { box: createSoundBox(), earphone: createEarphoneStore() };
   let together = null;
@@ -94,11 +107,13 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   function leave() {
     if (!alive) return;
     alive = false;
+    sheetWatcher.disconnect();
     detachInput();
     keyboard?.dispose();
     resizeObserver?.disconnect();
     flow?.dispose();
     wish?.dispose();
+    guestbook?.dispose();
     sound.box.dispose();
     together?.dispose();
     world?.dispose();
@@ -208,6 +223,10 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       // 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼과 겹치지 않는다)
       root.append(el('div', { className: 'world-dock' }, [hud.reactionBar, chatBox.node]));
       wish = createWishFlow({ world, root, api: createWishesApi(SUPABASE) });
+      // 오늘의 방명록: 같은 방(?k=) 사람들끼리 한 줄 메모를 나눈다. 키가 없으면 혼자 마을의 방명록.
+      guestbook = createGuestbookFlow({
+        root, api: createGuestbookApi(SUPABASE), nickname, animalId, roomKey: readInviteKey(location.search),
+      });
       flow = createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat });
       together = startTogether({
         hud, world, root, getFlow: () => flow, animalId, nickname, getExtra: () => ({ greetCount, say }), chat,

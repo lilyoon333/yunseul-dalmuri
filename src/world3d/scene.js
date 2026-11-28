@@ -23,6 +23,7 @@ import { addBarista } from './barista.js';
 import { addWishTree } from './wish-tree.js';
 import { createOthers } from './others.js';
 import { addSkyLanterns } from './sky-lanterns.js';
+import { addSnow } from './snow.js';
 import { addMeeting } from './meeting.js';
 import { createPlayer } from './player.js';
 
@@ -63,6 +64,7 @@ export function createWorld(canvas, { animalId, nickname }) {
   const pond = addPond(scene);
   const skyLanterns = addSkyLanterns(scene);
   const meeting = addMeeting(scene);
+  const snow = addSnow(scene); // 눈 오는 밤 분위기(기본은 꺼짐)
   const others = createOthers(scene, { setTentLit: tents.setLit });
   const animated = [sky, pond, skyLanterns, meeting, chime, addFireflies(scene), wishTree];
 
@@ -93,6 +95,7 @@ export function createWorld(canvas, { animalId, nickname }) {
     const ease = easeFactor(reducedMotion);
     focus = { x: focus.x + (me.x - focus.x) * ease, z: focus.z + (me.z - focus.z) * ease };
     animated.forEach((item) => item.update(seconds, reducedMotion, rig));
+    snow.update(seconds, reducedMotion, focus); // 눈은 카메라가 바라보는 바닥 둘레에서 내린다
     cafe.update(seconds, reducedMotion);
     others.update(delta, seconds, reducedMotion);
     barista.update(seconds, reducedMotion, me);
@@ -146,6 +149,7 @@ export function createWorld(canvas, { animalId, nickname }) {
     holdDrink: player.holdDrink,
     sipDrink: player.sip,
     getDrink: player.getDrink,
+    setSnow: snow.setEnabled,
     setCozy: meeting.setCozy,
     baristaSay: (text) => barista.say(text),
     occupiedSpots: others.occupied,
