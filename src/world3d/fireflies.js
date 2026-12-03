@@ -7,7 +7,7 @@ import { POND, PLAZA } from '../village-layout.js';
 import { seededRandom } from '../random.js';
 
 const COUNT = 76;
-const GATHER_RADIUS = 9;   // 이 거리 안에 들어오면 반딧불이가 모여든다
+const GATHER_RADIUS = 12;  // 이 거리 안에 들어오면 반딧불이가 모여든다
 const SIZE = 0.52;         // 3D 거리 기준 크기(마을 단위). 가까우면 큼직하게, 멀면 작게 보인다
 const DIM = new THREE.Color(0xe0b45c);     // 멀리 있을 때도 칙칙하지 않은 따뜻한 금빛
 const BRIGHT = new THREE.Color(0xfff8c6); // 다가오면 밝아지는 노란빛
@@ -93,14 +93,14 @@ export function addFireflies(scene) {
         const dx = me ? me.x - spot.x : 99;
         const dz = me ? me.z - spot.z : 99;
         const distance = Math.hypot(dx, dz);
-        const pull = me && !reducedMotion ? Math.max(0, Math.min(1, (GATHER_RADIUS - distance) / 5.5)) : 0;
+        const pull = me && !reducedMotion ? Math.max(0, Math.min(1, (GATHER_RADIUS - distance) / 6)) : 0;
         if (pull > 0.2) near += 1;
         const driftX = reducedMotion ? 0 : Math.sin(seconds * 0.4 + spot.phase) * 0.8;
         const driftY = reducedMotion ? 0 : Math.sin(seconds * 0.7 + spot.phase * 2) * 0.35;
         const driftZ = reducedMotion ? 0 : Math.cos(seconds * 0.35 + spot.phase) * 0.8;
         // 가까이 오면 캐릭터 둘레를 천천히 도는 자리로 모여든다
-        const orbitAngle = seconds * 0.55 + spot.phase + i * 0.7;
-        const orbitRadius = 1.0 + (i % 5) * 0.24;
+        const orbitAngle = seconds * 0.7 + spot.phase + i * 0.7;
+        const orbitRadius = 0.85 + (i % 5) * 0.16; // 0.85~1.49: 캐릭터를 부드럽게 감싸 돌 정도
         const targetX = me ? me.x + Math.cos(orbitAngle) * orbitRadius : 0;
         const targetZ = me ? me.z + Math.sin(orbitAngle) * orbitRadius : 0;
         const targetY = 0.95 + Math.sin(seconds * 1.1 + spot.phase) * 0.28;
@@ -117,7 +117,7 @@ export function addFireflies(scene) {
       });
       geometry.attributes.position.needsUpdate = true;
       geometry.attributes.color.needsUpdate = true;
-      const target = Math.min(1, near / 14);
+      const target = Math.min(1, near / 18); // 넓힌 반경(12) 안에서 모인 수만큼 감싸는 빛이 강해진다
       gather += (target - gather) * (reducedMotion ? 1 : 0.12);
       material.size = SIZE + gather * 0.16; // 가까이 모이면 조금 더 큼직하게 빛난다
       material.opacity = 0.88 + gather * 0.1;
