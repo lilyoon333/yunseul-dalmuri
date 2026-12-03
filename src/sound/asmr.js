@@ -4,8 +4,8 @@
 //   · 밤 귀뚜라미: Wikimedia Commons "Audio Hörbild Grillenzirpen – nachts um 3 im Föhrenwald Mödling" (CC BY-SA 4.0)
 // 사용자가 🎧 ASMR 버튼을 누른 순간에만 트고(폰의 자동재생 제한), 끌 때는 서서히 줄인 뒤 멈춘다.
 const SOURCE = new URL('../../assets/audio/campfire-night.mp3', import.meta.url).href;
-const LEVEL = 0.55;        // 켜졌을 때의 볼륨(0~1)
-const FADE_IN = 2.0;       // 초
+const LEVEL = 0.3;         // 켜졌을 때의 볼륨(0~1) — 마을을 덮지 않게 잔잔하게
+const FADE_IN = 2.4;       // 초
 const FADE_OUT = 1.2;      // 초
 
 export function createAsmr({ onStateChange } = {}) {
