@@ -274,6 +274,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
           toggleSparkler: (on) => world.toggleSparkler(on), sparklerOn: () => world.getSparkler(),
           toggleBouquet: (on) => world.toggleBouquet(on), bouquetOn: () => world.getBouquet(),
           toggleAsmr: (on) => toggleAsmr(on), asmrOn: () => asmr.isOn(),
+          announceJoin: (name) => joinToast.announce(`🌙 ${name}님이 마을에 들어왔어요`),
           sitSwing: () => flow.sitSwing(),
         };
       }

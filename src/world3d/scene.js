@@ -80,6 +80,9 @@ export function createWorld(canvas, { animalId, nickname }) {
   let focus = { ...player.getPosition() }; // 카메라가 바라보는 바닥 지점(내 동물을 서서히 따라간다)
   let lastSeconds = null;
   let clock = 0; // 마지막으로 받은 시간(알바생 인사 시각에 쓴다)
+  // 카메라가 나무·텐트 같은 큰 것 속으로 들어가지 않게: 그 앞까지만 물러난다(카메라가 나무 잎에 가리는 일을 줄인다).
+  const camBlockers = obstacles.filter((o) => ['tree', 'tent', 'cafe', 'wish-tree'].includes(o.kind));
+  let camDistance = null;
   const raycaster = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hit = new THREE.Vector3();
@@ -113,7 +116,24 @@ export function createWorld(canvas, { animalId, nickname }) {
 
   function render(rig) {
     const target = { x: focus.x, y: EYE_HEIGHT, z: focus.z };
-    const position = cameraPosition(rig, target);
+    // 내 동물에서 카메라 쪽으로 가는 선에 나무·텐트가 있으면 그 앞으로 당겨 온다
+    const dirX = Math.sin(rig.yaw) * Math.cos(rig.pitch);
+    const dirZ = Math.cos(rig.yaw) * Math.cos(rig.pitch);
+    let limit = rig.distance;
+    for (const block of camBlockers) {
+      const pad = block.kind === 'tree' ? block.r * 2.4 + 0.4 : block.r + 0.6;
+      const rx = block.x - target.x;
+      const rz = block.z - target.z;
+      const along = rx * dirX + rz * dirZ;
+      if (along <= 0.8 || along - pad > limit) continue;
+      const across = Math.abs(rx * dirZ - rz * dirX);
+      if (across >= pad) continue;
+      const back = Math.sqrt(pad * pad - across * across);
+      limit = Math.max(2.6, Math.min(limit, along - back));
+    }
+    camDistance = camDistance === null ? limit : camDistance + (limit - camDistance) * 0.25;
+    const safeRig = { ...rig, distance: Math.min(rig.distance, camDistance) };
+    const position = cameraPosition(safeRig, target);
     camera.position.set(position.x, position.y, position.z);
     camera.lookAt(target.x, target.y, target.z);
     renderer.render(scene, camera);

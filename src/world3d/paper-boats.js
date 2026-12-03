@@ -8,6 +8,8 @@ const SPAWN_SECONDS = 0.9; // 물 위에 나타나며 커지는 시간
 const WATER_Y = 0.075;
 
 const paper = new THREE.MeshLambertMaterial({ color: 0xf7f2e4, emissive: 0x3b3a30, side: THREE.DoubleSide, flatShading: true });
+const candleGeometry = new THREE.SphereGeometry(0.075, 8, 6);
+const candleMaterial = new THREE.MeshBasicMaterial({ color: 0xffd489, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
 
 // 배의 아래 몸통: 가운데 용골과 양옆으로 벌어진 두 면
 function hullGeometry() {
@@ -52,6 +54,10 @@ export function addPaperBoats(scene) {
     const hull = new THREE.Mesh(HULL, paper);
     const sail = new THREE.Mesh(SAIL, paper);
     group.add(hull, sail);
+    // 배 위의 작은 촛불: 밤 물 위에서도 종이배가 또렷하게 보인다
+    const candle = new THREE.Mesh(candleGeometry, candleMaterial);
+    candle.position.set(0, 0.3, 0);
+    group.add(candle);
     group.scale.setScalar(0.001);
     scene.add(group);
     const boat = {
@@ -83,7 +89,7 @@ export function addPaperBoats(scene) {
         boat.group.rotation.z = reducedMotion ? 0 : Math.sin(seconds * 0.9 + boat.phase) * 0.07;
         const grow = Math.min(1, age / SPAWN_SECONDS);
         const eased = 1 - (1 - grow) * (1 - grow);
-        boat.group.scale.setScalar(0.001 + eased * 0.999);
+        boat.group.scale.setScalar(0.001 + eased * 1.25);
       });
     },
   };
