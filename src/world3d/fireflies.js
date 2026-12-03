@@ -8,7 +8,7 @@ import { seededRandom } from '../random.js';
 
 const COUNT = 76;
 const GATHER_RADIUS = 9;   // 이 거리 안에 들어오면 반딧불이가 모여든다
-const SIZE = 0.65;         // 3D 거리 기준 크기(마을 단위). 가까우면 큼직하게, 멀면 작게 보인다
+const SIZE = 0.52;         // 3D 거리 기준 크기(마을 단위). 가까우면 큼직하게, 멀면 작게 보인다
 const DIM = new THREE.Color(0xe0b45c);     // 멀리 있을 때도 칙칙하지 않은 따뜻한 금빛
 const BRIGHT = new THREE.Color(0xfff8c6); // 다가오면 밝아지는 노란빛
 const LEAFY = new THREE.Color(0xd8f29e);  // 연두빛 반딧불이
@@ -22,11 +22,11 @@ function createGlowTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gradient.addColorStop(0, 'rgba(255, 255, 245, 1)');      // 또렷한 코어
-  gradient.addColorStop(0.18, 'rgba(255, 250, 205, 0.95)');
-  gradient.addColorStop(0.36, 'rgba(255, 236, 150, 0.55)'); // 노란 번짐
-  gradient.addColorStop(0.6, 'rgba(232, 226, 130, 0.2)');
-  gradient.addColorStop(0.82, 'rgba(186, 208, 110, 0.06)'); // 연두 기운이 도는 바깥 테
+  gradient.addColorStop(0, 'rgba(255, 255, 248, 1)');      // 또렷한 코어
+  gradient.addColorStop(0.26, 'rgba(255, 252, 214, 1)');
+  gradient.addColorStop(0.44, 'rgba(255, 234, 145, 0.6)'); // 노란 번짐
+  gradient.addColorStop(0.64, 'rgba(236, 228, 135, 0.2)');
+  gradient.addColorStop(0.85, 'rgba(190, 210, 115, 0.04)'); // 연두 기운이 도는 바깥 테
   gradient.addColorStop(1, 'rgba(160, 190, 90, 0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
@@ -119,8 +119,8 @@ export function addFireflies(scene) {
       geometry.attributes.color.needsUpdate = true;
       const target = Math.min(1, near / 14);
       gather += (target - gather) * (reducedMotion ? 1 : 0.12);
-      material.size = SIZE + gather * 0.25; // 가까이 모이면 조금 더 큼직하게 빛난다
-      material.opacity = 0.85 + gather * 0.12;
+      material.size = SIZE + gather * 0.16; // 가까이 모이면 조금 더 큼직하게 빛난다
+      material.opacity = 0.88 + gather * 0.1;
     },
     dispose() {
       texture.dispose();
