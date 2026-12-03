@@ -129,7 +129,7 @@ export function createWorld(canvas, { animalId, nickname }) {
       const across = Math.abs(rx * dirZ - rz * dirX);
       if (across >= pad) continue;
       const back = Math.sqrt(pad * pad - across * across);
-      limit = Math.max(2.6, Math.min(limit, along - back));
+      limit = Math.max(5, Math.min(limit, along - back));
     }
     camDistance = camDistance === null ? limit : camDistance + (limit - camDistance) * 0.25;
     const safeRig = { ...rig, distance: Math.min(rig.distance, camDistance) };
