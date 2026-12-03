@@ -17,16 +17,30 @@ const ANIMALS = {
       ...[-0.08, 0, 0.08].map((x) => ({ geometry: new THREE.BoxGeometry(0.03, 0.12, 0.02), color: 0xc97d36, position: [x, 1.52, 0.3], scale: 1 })),
     ],
   }),
-  rabbit: () => ({
-    feet: 0xffffff,
-    parts: [
-      ...frame({ body: 0xf4efe9, belly: WHITE }),
-      ...mirror((s) => ball(0xf4efe9, [s * 0.15, 1.78, 0], [0.1, 0.4, 0.07], [0, 0, -s * 0.12])),
-      ...mirror((s) => ball(0xf6b3c0, [s * 0.15, 1.78, 0.04], [0.055, 0.3, 0.04], [0, 0, -s * 0.12])),
-      ball(0xe9788a, [0, 1.15, 0.45], 0.04),
-      ball(WHITE, [0, 0.52, -0.5], 0.14),
-    ],
-  }),
+  rabbit: (options = {}) => {
+    // 알바생처럼 아담한 인형 비율로 세울 때는 slim: 머리·몸통 폭을 줄이고 눈·볼을 얼굴 안쪽으로 모은다.
+    const slim = options.slim === true;
+    const headScale = slim ? [0.375, 0.428, 0.373] : [0.47, 0.42, 0.43];
+    const bodyScale = slim ? [0.36, 0.5, 0.34] : [0.5, 0.5, 0.46];
+    const earX = slim ? 0.122 : 0.15;
+    const earY = slim ? 1.75 : 1.78;
+    const ear = slim ? [0.098, 0.39, 0.068] : [0.1, 0.4, 0.07];
+    const innerEar = slim ? [0.044, 0.285, 0.037] : [0.055, 0.3, 0.04];
+    return {
+      feet: 0xffffff,
+      parts: [
+        ...frame({
+          body: 0xf4efe9, belly: WHITE, bodyScale, headScale,
+          eyeX: slim ? 0.12 : 0.17, eyeSize: slim ? 0.058 : 0.08, eyeGlint: slim ? 0.02 : 0.028, cheekX: slim ? 0.198 : 0.28,
+          cheekSize: slim ? [0.055, 0.036, 0.03] : [0.08, 0.05, 0.04],
+        }),
+        ...mirror((s) => ball(0xf4efe9, [s * earX, earY, 0], ear, [0, 0, -s * 0.12])),
+        ...mirror((s) => ball(0xf6b3c0, [s * earX, earY, 0.04], innerEar, [0, 0, -s * 0.12])),
+        ball(0xe9788a, [0, 1.15, slim ? 0.42 : 0.45], slim ? 0.033 : 0.04),
+        ball(WHITE, [0, slim ? 0.5 : 0.52, slim ? -0.36 : -0.5], slim ? 0.12 : 0.14),
+      ],
+    };
+  },
   bear: () => ({
     feet: 0x8a5c3c,
     parts: [
@@ -73,7 +87,7 @@ const ANIMALS = {
   }),
 };
 
-export function animalBlueprint(animalId) {
+export function animalBlueprint(animalId, options) {
   const make = ANIMALS[animalId];
-  return make ? make() : null;
+  return make ? make(options) : null;
 }

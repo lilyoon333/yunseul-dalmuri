@@ -12,23 +12,23 @@ const BUBBLE_SECONDS = 3.6; // 말풍선이 떠 있는 시간
 const WAVE_EVERY = 9;       // 손 흔들기 주기(초)
 const WAVE_SECONDS = 1.0;
 
-const KNIT = 0xe6cb92;        // 오트밀빛 니트 스웨터
-const KNIT_RIB = 0xcdb179;    // 밑단·소매 시보리(한 톤 진하게)
-const SILHOUETTE = 0xfff6e2;  // 가슴 앞 흰 토끼 장식
+const KNIT = 0xf9ea8a;        // 파스텔 레몬 옐로우 니트 스웨터
+const KNIT_RIB = 0xebd874;    // 밑단·소매 시보리(한 톤 진하게)
+const SILHOUETTE = 0xfffbef;  // 가슴 앞 흰 토끼 장식
 const MOUTH = 0x4a3340;       // 코 아래 ㅅ 모양 입
 
 const unitSphere = new THREE.SphereGeometry(1, 18, 12);
 
-// 몸을 감싸는 니트의 옆선. 아래(밑단)는 넉넉하고, 목 쪽으로 오므라들어 라운드 넥을 만든다.
-// 'rabbit' 몸통(반지름 0.5)과 흰 배(앞 z 0.49)를 모두 덮도록 그보다 조금 크게 잡았다.
+// 몸을 감싸는 니트의 옆선. 아래(밑단)는 살짝 퍼지는 A라인, 목 쪽으로 오므라들어 라운드 넥을 만든다.
+// 슬림하게 세운 'rabbit'({ slim: true }) 몸통(반지름 x 0.36·z 0.34, 흰 배 앞 z 약 0.33)을 덮도록 그보다 조금 크게 잡았다.
 const SWEATER_PROFILE = [
-  [0.49, 0.35], [0.535, 0.44], [0.552, 0.56], [0.55, 0.68], [0.528, 0.8], [0.478, 0.9], [0.38, 0.985], [0.3, 1.02],
+  [0.33, 0.35], [0.36, 0.44], [0.375, 0.56], [0.372, 0.68], [0.355, 0.8], [0.32, 0.9], [0.27, 0.975], [0.235, 1.02],
 ];
 
-// 흰 토끼(animal3d의 'rabbit') 위에 입히는 베이지 니트. 몸통·밑단 시보리·양팔 소매·가슴의 흰 토끼 장식으로 만든다.
+// 흰 토끼(animal3d의 'rabbit', slim 변형) 위에 입히는 파스텔 옐로우 니트. 몸통·밑단 시보리·양팔 소매·가슴의 흰 토끼 장식으로 만든다.
 function outfit() {
-  const knit = new THREE.MeshLambertMaterial({ color: KNIT, emissive: 0x2c2210 });
-  const rib = new THREE.MeshLambertMaterial({ color: KNIT_RIB, emissive: 0x1e170d });
+  const knit = new THREE.MeshLambertMaterial({ color: KNIT, emissive: 0x7a7a30 }); // 밤 조명에서도 노란기가 죽지 않게 옅은 노란 기운
+  const rib = new THREE.MeshLambertMaterial({ color: KNIT_RIB, emissive: 0x626122 });
   const cream = new THREE.MeshLambertMaterial({ color: SILHOUETTE });
   const mouth = new THREE.MeshLambertMaterial({ color: MOUTH });
   const parts = [];
@@ -55,26 +55,26 @@ function outfit() {
   add(sweater, knit, [0, 0, 0]);
 
   // 밑단 시보리
-  torusPart(rib, 0.487, 0.045, [0, 0.355, 0]);
+  torusPart(rib, 0.325, 0.035, [0, 0.355, 0]);
 
   // 양팔 소매, 시보리 커프, 동그란 흰 손
   [-1, 1].forEach((side) => {
-    spherePart(knit, [side * 0.535, 0.64, 0.04], [0.115, 0.145, 0.115], [0, 0, -side * 0.5]);
-    spherePart(rib, [side * 0.62, 0.545, 0.07], [0.07, 0.055, 0.07]);
-    spherePart(cream, [side * 0.645, 0.49, 0.095], [0.075, 0.07, 0.075]);
+    spherePart(knit, [side * 0.4, 0.64, 0.03], [0.085, 0.115, 0.085], [0, 0, -side * 0.5]);
+    spherePart(rib, [side * 0.455, 0.56, 0.055], [0.055, 0.045, 0.055]);
+    spherePart(cream, [side * 0.475, 0.515, 0.075], [0.06, 0.055, 0.06]);
   });
 
   // 가슴 앞 흰 토끼 실루엣(동그란 머리 + 쫑긋 긴 귀)
-  spherePart(cream, [0, 0.7, 0.548], [0.092, 0.086, 0.042]);
+  spherePart(cream, [0, 0.72, 0.36], [0.065, 0.06, 0.032]);
   [-1, 1].forEach((side) => {
-    spherePart(cream, [side * 0.05, 0.84, 0.515], [0.03, 0.135, 0.028], [-0.45, 0, -side * 0.16]);
+    spherePart(cream, [side * 0.036, 0.822, 0.335], [0.022, 0.095, 0.021], [-0.45, 0, -side * 0.16]);
   });
 
   // 코 아래 작은 ㅅ 모양 입
   [-1, 1].forEach((side) => {
-    const geometry = new THREE.BoxGeometry(0.03, 0.013, 0.012);
+    const geometry = new THREE.BoxGeometry(0.026, 0.012, 0.012);
     geometries.push(geometry);
-    add(geometry, mouth, [side * 0.016, 1.098, 0.472], [1, 1, 1], [0, 0, side * 0.55]);
+    add(geometry, mouth, [side * 0.014, 1.1, 0.432], [1, 1, 1], [0, 0, side * 0.55]);
   });
 
   return {
@@ -87,7 +87,7 @@ function outfit() {
 }
 
 export function addBarista(scene) {
-  const animal = createAnimal('rabbit');
+  const animal = createAnimal('rabbit', { slim: true });
   const knit = outfit();
   const tag = createNameTag('서윤', 2.55); // 쫑긋 선 귀(끝 높이 약 2.18) 위에 뜨게
   const bubble = createBubble(4.4); // 간판(월드 높이 약 5.9)보다 위에 뜨게

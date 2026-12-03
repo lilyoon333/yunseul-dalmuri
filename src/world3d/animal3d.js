@@ -8,8 +8,9 @@ const shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparen
 const footGeometry = new THREE.SphereGeometry(1, 10, 8).scale(0.14, 0.09, 0.2);
 const shadowGeometry = new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2);
 
-export function createAnimal(animalId) {
-  const blueprint = animalBlueprint(animalId);
+// options: 동물 모양의 변형(예: { slim: true }). 없으면 기본 모양 그대로다.
+export function createAnimal(animalId, options) {
+  const blueprint = animalBlueprint(animalId, options);
   if (!blueprint) return null;
 
   const group = new THREE.Group();
