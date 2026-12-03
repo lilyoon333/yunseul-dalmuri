@@ -14,6 +14,20 @@
   text-wrap: pretty;
 }
 
+.home-letter-body {
+  display: block;
+}
+
+/* 쪽지 끝의 제작자 서명: 본문보다 한 톤 낮게, 오른쪽에 조용히 */
+.home-letter-sign {
+  display: block;
+  margin-top: 10px;
+  color: rgba(217, 184, 114, 0.82);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  text-align: right;
+}
+
 .me-row { display: flex; align-items: center; gap: 12px; }
 .me-avatar { width: 56px; height: 56px; }
 .me-name { flex: 1; color: var(--text-dim); }
