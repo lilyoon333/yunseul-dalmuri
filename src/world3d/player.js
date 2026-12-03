@@ -7,12 +7,15 @@ import { createAnimal } from './animal3d.js';
 import { createNameTag, createBubble } from './nametag.js';
 import { createEmojiPops } from './emoji-pop.js';
 import { createCup } from './cup3d.js';
+import { createSparkler } from './sparkler.js';
+import { createBouquet } from './bouquet.js';
 import { BUBBLE_SECONDS } from '../chat-lines.js';
 
 const TURN_SPEED = 10;   // 방향을 돌리는 빠르기(클수록 빨리)
 const STEPS_PER_UNIT = 4.2;
 const MARKER_SECONDS = 0.9;
 const SEAT_HEIGHT = 0.44; // 벤치 판 위에 몸이 얹히는 높이
+const SWING_SEAT_HEIGHT = 0.57; // 그네 의자 위에 몸이 얹히는 높이
 const SETTLE_SECONDS = 0.55; // 앉거나 텐트에 들어갈 때 걸리는 시간
 const BOW_SECONDS = 1.1;     // 인사로 고개를 숙였다 드는 시간
 const SIP_SECONDS = 1.1;     // 한 모금 마시는 시간(컵을 입 쪽으로 올렸다 내린다)
@@ -67,6 +70,10 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
   // 컵을 들고 있는 기본 자리(마실 때는 여기서 입 쪽으로 올린다)
   const cupHome = cup.group.position.clone();
   const cupHomeTilt = cup.group.rotation.z;
+  const sparkler = createSparkler(); // 손에 쥐는 작은 스파클라
+  animal.group.add(sparkler.group);
+  const bouquet = createBouquet(); // 손에 쥐는 꽃다발
+  animal.group.add(bouquet.group);
   let bubbleLeft = 0;
 
   let position = { x: start.x, z: start.z };
@@ -128,11 +135,12 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     tween = { from: { x: position.x, y: height, z: position.z }, to: target, t: 0, seconds, onDone };
   }
 
-  // 벤치에 앉는다: spot은 벤치(x, z, facing). 벤치가 바라보는 쪽을 보고 앉는다.
+  // 벤치·그네에 앉는다: spot은 벤치(x, z, facing). 바라보는 쪽을 보고 앉는다.
   function sitAt(spot, reducedMotion) {
     facing = spot.facing;
     sitting = true;
-    settleAt({ x: spot.x, y: SEAT_HEIGHT, z: spot.z }, reducedMotion ? 0 : SETTLE_SECONDS);
+    const height = spot.kind === 'swing' ? SWING_SEAT_HEIGHT : SEAT_HEIGHT;
+    settleAt({ x: spot.x, y: height, z: spot.z }, reducedMotion ? 0 : SETTLE_SECONDS);
   }
 
   // 텐트에 들어간다: 문(광장 쪽) 앞으로 가서 문턱을 넘어 안으로 걸어 들어간 뒤 보이지 않게 된다(텐트 안은 안 보인다).
@@ -247,6 +255,8 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     place();
     pops.update(deltaSeconds, reducedMotion);
     cup.update(seconds, reducedMotion);
+    sparkler.update(deltaSeconds, seconds, reducedMotion);
+    bouquet.update(seconds, reducedMotion);
 
     // 도착 표시: 걷는 동안은 또렷하게, 도착하면 서서히 사라진다
     markerLeft = waypoints.length ? MARKER_SECONDS : Math.max(0, markerLeft - deltaSeconds);
@@ -262,6 +272,21 @@ export function createPlayer(scene, { animalId, nickname, navigator, start, head
     getPosition: () => position,
     getHeight: () => height + air.height,
     getDrink: () => cup.get(),
-    dispose: () => { tag?.dispose(); bubble.dispose(); pops.dispose(); cup.dispose(); animal.dispose(); },
+    // 스파클라를 켜고 끈다(on을 안 주면 반대로 바꾼다). 다 타면 저절로 꺼진다.
+    toggleSparkler(on, seconds) {
+      const next = on === undefined ? !sparkler.isLit() : Boolean(on);
+      if (next) sparkler.ignite(seconds);
+      else sparkler.extinguish();
+      return sparkler.isLit();
+    },
+    getSparkler: sparkler.isLit,
+    // 꽃다발을 들고 걷는다(on을 안 주면 반대로). 지친 하루에 작은 선물처럼.
+    holdBouquet(on) {
+      const next = on === undefined ? !bouquet.get() : Boolean(on);
+      bouquet.set(next);
+      return bouquet.get();
+    },
+    getBouquet: bouquet.get,
+    dispose: () => { tag?.dispose(); bubble.dispose(); pops.dispose(); cup.dispose(); sparkler.dispose(); animal.dispose(); },
   };
 }

@@ -10,8 +10,9 @@ import { browserVoiceTools } from '../voice/voice-browser.js';
 // getFlow(): 쉼 흐름(rest-flow). getExtra(): { greetCount, say } 내가 한 인사·인사말. chat: 모임터 시트가 쓰는 { say, voice }.
 // onChat({ id, senderKey, nickname, text }): 같은 방 사람이 보낸 채팅.
 // onReaction({ senderKey, emoji }): 같은 방 사람이 보낸 이모지 리액션.
+// onJoin({ nickname, animalId }): 같은 방에 새로 들어온 사람(내 첫 입장과 이미 있던 사람은 빼고).
 // 혼자 마을이면 null, 연결을 시작했으면 { tick, sendChat, sendReaction, dispose }를 돌려준다.
-export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat, onChat = () => {}, onReaction = () => {} }) {
+export function startTogether({ hud, world, root, getFlow, animalId, nickname, getExtra, chat, onChat = () => {}, onReaction = () => {}, onJoin = () => {} }) {
   const key = readInviteKey(location.search);
   if (!key) {
     if (hasBrokenInviteKey(location.search)) hud.setPeople(BROKEN_LINK_NOTICE); // 혼자 마을은 그대로 쓸 수 있다
@@ -20,6 +21,7 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
   const selfKey = crypto.randomUUID();
   const tools = browserVoiceTools();
   let lastPeers = [];
+  let seenPeers = null; // 첫 사람 목록은 "이미 있던 사람"이라 알리지 않고 기준으로만 쓴다
   let together = null;
 
   const voice = tools.supported ? createVoiceChat({
@@ -49,6 +51,10 @@ export function startTogether({ hud, world, root, getFlow, animalId, nickname, g
 
   // 다른 사람 목록이 바뀔 때: 그리고, 같은 자리를 동시에 골랐다면 한 쪽이 양보한다
   const onPeers = (peers) => {
+    if (seenPeers) {
+      peers.filter((peer) => !seenPeers.has(peer.key)).forEach((peer) => onJoin({ nickname: peer.nickname, animalId: peer.animalId }));
+    }
+    seenPeers = new Set(peers.map((peer) => peer.key));
     lastPeers = peers;
     world.setPeers(peers);
     const { spot } = getFlow().getState();

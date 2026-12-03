@@ -14,6 +14,8 @@ import { addFlowers } from './flowers.js';
 import { addFence } from './fence.js';
 import { addLanterns } from './lanterns.js';
 import { addBenches } from './benches.js';
+import { addSwing } from './swing.js';
+import { addMailbox } from './mailbox.js';
 import { addTents } from './tents.js';
 import { addChime } from './chime.js';
 import { addFireflies } from './fireflies.js';
@@ -23,6 +25,8 @@ import { addBarista } from './barista.js';
 import { addWishTree } from './wish-tree.js';
 import { createOthers } from './others.js';
 import { addSkyLanterns } from './sky-lanterns.js';
+import { addWishLanterns } from './wish-lanterns.js';
+import { addPaperBoats } from './paper-boats.js';
 import { addSnow } from './snow.js';
 import { addMeeting } from './meeting.js';
 import { createPlayer } from './player.js';
@@ -31,7 +35,7 @@ const NIGHT = 0x0b1430;
 const EYE_HEIGHT = 1; // 카메라가 바라보는 높이(동물 몸통쯤)
 
 export function createWorld(canvas, { animalId, nickname }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); // 폴라로이드로 담으려면 마지막 그림을 남겨 둔다
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // 폰 부담을 줄이려 2배까지만
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(NIGHT);
@@ -47,6 +51,8 @@ export function createWorld(canvas, { animalId, nickname }) {
   addFence(scene);
   addLanterns(scene);
   addBenches(scene);
+  const swing = addSwing(scene);
+  const mailbox = addMailbox(scene);
   const tents = addTents(scene);
   const cafe = addCafe(scene);
   const barista = addBarista(scene);
@@ -63,10 +69,13 @@ export function createWorld(canvas, { animalId, nickname }) {
   const chime = addChime(scene);
   const pond = addPond(scene);
   const skyLanterns = addSkyLanterns(scene);
+  const wishLanterns = addWishLanterns(scene);
+  const boats = addPaperBoats(scene);
   const meeting = addMeeting(scene);
   const snow = addSnow(scene); // 눈 오는 밤 분위기(기본은 꺼짐)
   const others = createOthers(scene, { setTentLit: tents.setLit });
-  const animated = [sky, pond, skyLanterns, meeting, chime, addFireflies(scene), wishTree];
+  const fireflies = addFireflies(scene);
+  const animated = [sky, pond, skyLanterns, wishLanterns, boats, meeting, chime, fireflies, wishTree, swing, mailbox];
 
   let focus = { ...player.getPosition() }; // 카메라가 바라보는 바닥 지점(내 동물을 서서히 따라간다)
   let lastSeconds = null;
@@ -94,7 +103,7 @@ export function createWorld(canvas, { animalId, nickname }) {
     const me = player.getPosition();
     const ease = easeFactor(reducedMotion);
     focus = { x: focus.x + (me.x - focus.x) * ease, z: focus.z + (me.z - focus.z) * ease };
-    animated.forEach((item) => item.update(seconds, reducedMotion, rig));
+    animated.forEach((item) => item.update(seconds, reducedMotion, rig, me)); // 반딧불이는 내 자리를 받아 모여든다
     snow.update(seconds, reducedMotion, focus); // 눈은 카메라가 바라보는 바닥 둘레에서 내린다
     cafe.update(seconds, reducedMotion);
     others.update(delta, seconds, reducedMotion);
@@ -132,9 +141,26 @@ export function createWorld(canvas, { animalId, nickname }) {
     return { calls, triangles };
   }
 
+  // 지금 보이는 달밤 마을을 그대로 사진으로 담는다(폴라로이드 합성에 쓴다).
+  function capture() {
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL('image/png');
+  }
+
+  // 앉고 일어날 때 그네도 함께 알려 준다(앉아 있는 동안 그네가 크게 흔들리지 않게).
+  function sitAt(spot, reducedMotion) {
+    player.sitAt(spot, reducedMotion);
+    swing.setSeated(spot.kind === 'swing');
+  }
+
+  function standUp(point) {
+    swing.setSeated(false);
+    player.standUp(point);
+  }
+
   return {
-    resize, update, render, stats, pickGround, pickSpot,
-    walkTo: player.walkTo, cancelWalk: player.cancelWalk, sitAt: player.sitAt, enterTent: player.enterTent, standUp: player.standUp,
+    resize, update, render, stats, pickGround, pickSpot, capture,
+    walkTo: player.walkTo, cancelWalk: player.cancelWalk, sitAt, enterTent: player.enterTent, standUp,
     isBusy: player.isBusy, setBreath: player.setBreath, getPlayerPosition: player.getPosition, getPlayerHeight: player.getHeight,
     setTentLit: tents.setLit,
     setWishCount: wishTree.setWishCount, setPeers: others.setPeers,
@@ -151,6 +177,15 @@ export function createWorld(canvas, { animalId, nickname }) {
     getDrink: player.getDrink,
     setSnow: snow.setEnabled,
     setCozy: meeting.setCozy,
+    // 새로 생긴 밤 놀이들
+    launchBoat: () => boats.launch(),
+    floatWishLantern: (text) => { const me = player.getPosition(); wishLanterns.float(text, me.x, me.z); },
+    toggleSparkler: (on) => player.toggleSparkler(on, clock),
+    getSparkler: player.getSparkler,
+    toggleBouquet: player.holdBouquet,
+    getBouquet: player.getBouquet,
+    getBoatCount: boats.count,
+    getWishLanternCount: wishLanterns.count,
     baristaSay: (text) => barista.say(text),
     occupiedSpots: others.occupied,
     greetBarista: () => barista.greetNow(clock),

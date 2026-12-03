@@ -20,7 +20,12 @@ import { SUPABASE } from '../config.js';
 import { startTogether } from './together-wire.js';
 import { createChatBox } from './chat-box.js';
 import { createSoundBox } from '../sound/sound-box.js';
+import { createAsmr } from '../sound/asmr.js';
 import { createEarphoneStore } from '../earphone-store.js';
+import { createCozyFlow } from './cozy-flow.js';
+import { createJoinToast } from './join-toast.js';
+import { cleanNickname } from '../nickname.js';
+import { findAnimal } from '../animals.js';
 
 function supportsWebGL() {
   try {
@@ -56,6 +61,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let lastChatAt = -Infinity; // 마지막으로 채팅을 보낸 때(연타 방지)
   let lastReactAt = -Infinity; // 마지막으로 이모지를 보낸 때(연타 방지)
   let chatCount = 0; // 내가 보낸 채팅 수(내 메시지에 붙이는 이름표)
+  const asmr = createAsmr(); // 밤 ASMR(모닥불·밤바람·귀뚜라미): 버튼을 누를 때만 소리가 난다
   const hud = createHud({
     onExit: leave,
     showStats: debug,
@@ -67,8 +73,11 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     onSip: () => world?.sipDrink(),
     onGuestbook: () => guestbook?.open(),
     onSnowToggle: (on) => world?.setSnow(on),
+    onCozy: () => cozy?.open(),
+    onAsmr: toggleAsmr,
   });
   const root = el('section', { className: 'world' }, [canvas, loading, hud.node]);
+  const joinToast = createJoinToast(root); // 같은 방에 새로 들어온 사람 알림
 
   // 시트(소원 나무·카페·방명록)가 열려 있는 동안에는 왼쪽 아래 채팅창·리액션 바를 숨긴다(시트와 겹치지 않게).
   // :has()를 지원하지 않는 브라우저도 있으니 data-sheet="open"을 함께 토글한다.
@@ -84,6 +93,7 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let wish = null;
   let guestbook = null;
   let chatBox = null;
+  let cozy = null;
   const sound = { box: createSoundBox(), earphone: createEarphoneStore() };
   let together = null;
   let detachInput = () => {};
@@ -114,6 +124,9 @@ export function renderWorldView({ animalId, nickname, onExit }) {
     flow?.dispose();
     wish?.dispose();
     guestbook?.dispose();
+    cozy?.dispose();
+    asmr.dispose();
+    joinToast.dispose();
     sound.box.dispose();
     together?.dispose();
     world?.dispose();
@@ -134,6 +147,13 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   // 인사: 서 있거나 걷는 중에만 한다. 앉거나 쉬는 중에는 하지 않는다.
   function greet() {
     if (world?.greet()) greetCount += 1;
+  }
+
+  // 밤 ASMR 켜고 끄기: HUD 버튼과 확인용(?debug)이 함께 쓴다. 실제로 켜졌는지 돌려준다.
+  function toggleAsmr(on) {
+    const next = asmr.toggle(on);
+    hud.setAsmr(next);
+    return next;
   }
 
   // 이모지 리액션: 내 동물 머리 위에 먼저 띄우고, 같이 있는 마을이면 같은 방에도 알린다(0.45초에 한 번).
@@ -223,15 +243,21 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       // 왼쪽 아래 기둥: 이모지 리액션 바가 채팅창 바로 위에 앉는다(오른쪽 버튼과 겹치지 않는다)
       root.append(el('div', { className: 'world-dock' }, [hud.reactionBar, chatBox.node]));
       wish = createWishFlow({ world, root, api: createWishesApi(SUPABASE) });
+      // 달밤 놀이(풍등·종이배·스파클라·폴라로이드·우체통·그네): 시트와 토스트를 이어 준다.
+      cozy = createCozyFlow({ world, root, onSitSwing: () => flow?.sitSwing() });
       // 오늘의 방명록: 같은 방(?k=) 사람들끼리 한 줄 메모를 나눈다. 키가 없으면 혼자 마을의 방명록.
       guestbook = createGuestbookFlow({
         root, api: createGuestbookApi(SUPABASE), nickname, animalId, roomKey: readInviteKey(location.search),
       });
-      flow = createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat });
+      flow = createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat, onMailbox: () => cozy.comfort() });
       together = startTogether({
         hud, world, root, getFlow: () => flow, animalId, nickname, getExtra: () => ({ greetCount, say }), chat,
         onChat: receiveChat,
         onReaction: receiveReaction,
+        onJoin: ({ nickname: who, animalId: kind }) => {
+          const name = cleanNickname(who) || findAnimal(kind)?.name || '누군가';
+          joinToast.announce(`🌙 ${name}님이 마을에 들어왔어요`);
+        },
       });
       keyboard = createKeyboard();
       // 확인용(주소에 ?debug일 때만): 시험 페이지가 내 동물 위치와 상태를 읽을 수 있게 한다
@@ -241,6 +267,14 @@ export function renderWorldView({ animalId, nickname, onExit }) {
           pickSpot: world.pickSpot, pickGround: world.pickGround, walkTo: world.walkTo, standUp: world.standUp, // 확인용(?debug일 때만)
           react, holdDrink: (id) => world.holdDrink(id), sipDrink: world.sipDrink, getDrink: world.getDrink,
           visitCafe: flow.visitCafe, sitCircle: flow.sitCircle, isStaring: flow.isStaring,
+          // 새로 생긴 밤 놀이 확인용
+          cozy: () => cozy, openCozy: () => cozy.open(), closeCozy: () => cozy.close(), isCozyOpen: () => cozy.isOpen(),
+          floatWish: (text) => cozy.floatLantern(text), comfort: () => cozy.comfort(), savePolaroid: () => cozy.savePolaroid(),
+          launchBoat: () => world.launchBoat(), boatCount: () => world.getBoatCount(), wishLanternCount: () => world.getWishLanternCount(),
+          toggleSparkler: (on) => world.toggleSparkler(on), sparklerOn: () => world.getSparkler(),
+          toggleBouquet: (on) => world.toggleBouquet(on), bouquetOn: () => world.getBouquet(),
+          toggleAsmr: (on) => toggleAsmr(on), asmrOn: () => asmr.isOn(),
+          sitSwing: () => flow.sitSwing(),
         };
       }
       resizeObserver = new ResizeObserver(() => world.resize(root.clientWidth, root.clientHeight));
@@ -249,7 +283,10 @@ export function renderWorldView({ animalId, nickname, onExit }) {
       detachInput = attachWorldInput(canvas, {
         getRig: () => target,
         setRig: (rig) => { target = rig; },
-        onTap: (point) => flow.handleTap(point),
+        onTap: (point) => {
+          if (cozy?.isOpen()) return; // 놀이 시트가 열려 있는 동안에는 걷지 않는다
+          flow.handleTap(point);
+        },
       });
       // 마을에 들어온 것을 관리자용 기록에 한 번 남긴다(기다리지 않는다. 실패해도 입장은 그대로).
       createVisitsApi(SUPABASE).addVisit({ nickname, animalId, roomKey: readInviteKey(location.search) });

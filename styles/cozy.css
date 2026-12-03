@@ -1,0 +1,130 @@
+/* 달밤 놀이(풍등·종이배·스파클라·폴라로이드·우체통·그네), 위로 카드, 토스트, 마을 입장 알림.
+   색은 base.css의 변수만 쓴다. */
+
+/* 놀이 시트: 소원 풍등 입력 + 작은 놀이 버튼 묶음 */
+.cozy-sheet { gap: 12px; }
+.cozy-wish {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(20, 34, 74, 0.45);
+}
+.cozy-wish-title { font-size: 0.95rem; font-weight: 600; color: var(--gold); }
+.cozy-wish-row { display: flex; gap: 8px; }
+.cozy-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(20, 34, 74, 0.7);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+}
+.cozy-input::placeholder { color: var(--text-dim); }
+.cozy-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.cozy-mini {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cozy-status { margin: 0; font-size: 0.85rem; color: var(--gold); }
+.cozy-status:empty { display: none; }
+.cozy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.cozy-action {
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.cozy-action:active { background: rgba(217, 184, 114, 0.2); }
+
+/* 달빛 우체통의 위로 카드 */
+.comfort-panel { gap: 10px; }
+.comfort-text {
+  margin: 0;
+  padding: 14px 2px;
+  font-size: 1.12rem;
+  line-height: 1.8;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+/* 놀이를 했을 때 잠깐 뜨는 작은 안내(화면 아래 가운데). 3초 남짓 뒤 스르륵 사라진다. */
+.cozy-toast-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 104px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  padding: 0 16px;
+}
+.cozy-toast {
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 184, 114, 0.4);
+  background: rgba(11, 20, 48, 0.86);
+  backdrop-filter: blur(6px);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.cozy-toast.is-on { opacity: 1; transform: translateY(0); }
+
+/* 마을 입장 알림: 위쪽 가운데의 작은 달밤 토스트 */
+.join-toast-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(env(safe-area-inset-top) + 60px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  padding: 0 16px;
+}
+.join-toast {
+  margin: 0;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 184, 114, 0.28);
+  background: rgba(11, 20, 48, 0.72);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  opacity: 0;
+}
+.join-toast.is-on { animation: join-toast 3.2s ease forwards; }
+@keyframes join-toast {
+  0% { opacity: 0; transform: translateY(-8px); }
+  10% { opacity: 1; transform: translateY(0); }
+  82% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+
+/* 폰에서 네 개의 알약 버튼이 두 줄로 접힐 때의 간격 */
+.hud-pills { row-gap: 6px; }
+@media (max-width: 430px) {
+  .hud-pill { padding: 0 10px; font-size: 0.78rem; }
+}

@@ -1,6 +1,6 @@
 // 마을 안의 쉼 흐름: 눌린 곳을 읽고(걷기 · 벤치 · 텐트), 앉거나 들어가서 쉼 준비 → 쉼 → 끝까지 이어 준다.
 // 상태 규칙은 interact.js, 계산은 timer.js·breath.js, 3D 동작은 world(scene.js)가 맡고 여기는 이어 주기만 한다.
-import { BENCHES, TENTS, tentDoor, cafeFront, wishTreeFront, chimeFront, seatApproach, MEETING_SEATS, WISH_TREE } from '../village-layout.js';
+import { BENCHES, TENTS, tentDoor, cafeFront, wishTreeFront, chimeFront, seatApproach, MEETING_SEATS, WISH_TREE, SWING, swingFront } from '../village-layout.js';
 import { ARRIVE, findSpot, spotFromHit, initialState, reduce } from '../interact.js';
 import { renderRestSheet } from './rest-sheet.js';
 import { renderCafeSheet } from './cafe-sheet.js';
@@ -20,7 +20,8 @@ const FRONT_OF = { cafe: cafeFront, 'wish-tree': wishTreeFront, chime: chimeFron
 // world: createWorld가 돌려준 것, root: 마을 화면 덩어리, setCloseUp: 쉬는 동안 카메라를 가까이/원래대로
 // sound: { box(소리 상자), earphone(이어폰 안내 기억) }
 // chat: { say(번호), voice } 모임터 인사말 보내기와 목소리 켜고 끄기(voice는 같이 있는 마을에서만 있다)
-export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat }) {
+// onMailbox(): 달빛 우체통을 눌렀을 때. 위로 한 마디 카드를 띄우는 일은 부른 쪽이 한다.
+export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, chat, onMailbox }) {
   let state = initialState();
   let layer = null;
   let overlay = null;
@@ -82,6 +83,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     if (spot.kind === 'tent') {
       world.setTentLit(spot.index, false);
       world.standUp(tentDoor(TENTS[spot.index]));
+    } else if (spot.kind === 'swing') {
+      world.standUp(swingFront()); // 그네 앞에 선다
     } else {
       world.standUp({ x: spot.x - Math.sin(spot.facing) * BEHIND_BENCH, z: spot.z - Math.cos(spot.facing) * BEHIND_BENCH }); // 자리 뒤쪽에 선다(벤치·모임터 공통)
     }
@@ -171,10 +174,14 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     if (staring || cafeOpen) return;
     if (state.mode !== 'walking' && state.mode !== 'approaching') return;
     if (wish.isOpen()) return;
-    const village = { benches: BENCHES, tents: TENTS, seats: MEETING_SEATS };
+    const village = { benches: BENCHES, tents: TENTS, seats: MEETING_SEATS, swings: [SWING] };
     const ground = world.pickGround(point.x, point.y);
     // 시설 모양을 직접 맞혔으면 그 시설. 아니면 눌린 바닥이 시설 가까이인지 본다.
     const hit = world.pickSpot(point.x, point.y);
+    if (hit?.kind === 'mailbox') { // 달빛 우체통: 위로 한 마디를 꺼내 준다
+      onMailbox?.();
+      return;
+    }
     const facility = ['cafe', 'wish-tree', 'chime'].includes(hit?.kind) ? hit.kind : null;
     if (facility) {
       walkToFacility(facility);
@@ -263,9 +270,19 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
     return true;
   }
 
+  // 달빛 그네로 걸어가 앉는다(놀이 시트·확인용에서도 부른다).
+  function sitSwing() {
+    if (state.mode !== 'walking' && state.mode !== 'approaching') return false;
+    const spot = { kind: 'swing', id: SWING.id, x: SWING.x, z: SWING.z, facing: SWING.facing, index: 0 };
+    dispatch({ type: 'select', spot });
+    mode('approaching');
+    world.walkTo({ x: SWING.x, z: SWING.z });
+    return true;
+  }
+
   return {
     handleTap, tick, allowKeyboardMove, yieldSeat,
-    visitCafe, sitCircle, startStaring,
+    visitCafe, sitCircle, sitSwing, startStaring,
     isStaring: () => staring,
     // 확인용(?debug)
     isCafeOpen: () => cafeOpen,

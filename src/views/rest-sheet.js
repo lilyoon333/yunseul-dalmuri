@@ -3,8 +3,8 @@ import { el } from '../dom.js';
 import { TIMER_MINUTES, DEFAULT_MINUTES } from '../timer-options.js';
 import { PHRASES } from '../chat-lines.js';
 
-const TITLES = { bench: '벤치에 앉았어요', tent: '텐트 안이에요', circle: '모닥불 앞에 앉았어요' };
-const LEAVE = { bench: '일어나기', tent: '나가기', circle: '일어나기' };
+const TITLES = { bench: '벤치에 앉았어요', tent: '텐트 안이에요', circle: '모닥불 앞에 앉았어요', swing: '그네에 앉았어요' };
+const LEAVE = { bench: '일어나기', tent: '나가기', circle: '일어나기', swing: '일어나기' };
 
 function timerChoices(onChange) {
   const buttons = TIMER_MINUTES.map((minutes) => {

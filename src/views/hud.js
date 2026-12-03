@@ -7,7 +7,9 @@ import { createReactionBar } from './reaction-bar.js';
 // onRunToggle(켜짐 여부), onJump(): 폰에서는 키보드가 없어서 화면 버튼으로도 뛰고 점프할 수 있게 한다.
 // onReact(이모지): 이모지 리액션 바. onSip(): 손에 든 따뜻한 음료를 다 마신다.
 // onGuestbook(): 오늘의 방명록 시트를 연다. onSnowToggle(켜짐 여부): 눈 오는 밤 분위기를 켜고 끈다.
-export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern, onReact, onSip, onGuestbook, onSnowToggle }) {
+// onCozy(): 달밤 놀이 시트(풍등·종이배·스파클라·폴라로이드·우체통·그네)를 연다.
+// onAsmr(켜짐 여부): 밤 ASMR(모닥불·밤바람·귀뚜라미)을 켜고 끈다. 실제로 켜졌는지 돌려준다.
+export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onLantern, onReact, onSip, onGuestbook, onSnowToggle, onCozy, onAsmr }) {
   const exit = el('button', { type: 'button', className: 'hud-button', text: '나가기' });
   exit.addEventListener('click', onExit);
   const stats = showStats ? el('p', { className: 'hud-stats' }) : null;
@@ -35,7 +37,30 @@ export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onL
     onSnowToggle(snowing);
     snow.blur();
   });
-  const pills = el('div', { className: 'hud-pills' }, [guestbook, snow]);
+
+  // 달밤 놀이: 풍등·종이배·스파클라·폴라로이드·우체통·그네를 모은 작은 메뉴
+  const cozy = el('button', { type: 'button', className: 'hud-pill hud-cozy', text: '🪄 놀이', 'aria-label': '달밤 놀이 열기', title: '달밤 놀이' });
+  cozy.addEventListener('click', () => {
+    onCozy?.();
+    cozy.blur();
+  });
+
+  // 밤 ASMR: 모닥불 타닥타닥 + 밤바람·귀뚜라미. 켜져 있는 동안 금빛으로 보인다.
+  const asmr = el('button', {
+    type: 'button', className: 'hud-pill hud-asmr', 'aria-pressed': 'false',
+    text: '🎧 ASMR', 'aria-label': '밤 소리 켜기', title: '밤 소리 켜기',
+  });
+  let asmrOn = false;
+  asmr.addEventListener('click', () => {
+    const on = Boolean(onAsmr?.(!asmrOn));
+    asmrOn = on;
+    asmr.setAttribute('aria-pressed', String(on));
+    const label = on ? '밤 소리 끄기' : '밤 소리 켜기';
+    asmr.setAttribute('aria-label', label);
+    asmr.title = label;
+    asmr.blur();
+  });
+  const pills = el('div', { className: 'hud-pills' }, [guestbook, cozy, asmr, snow]);
   const topRight = el('div', { className: 'hud-top-right' }, stats ? [pills, people, stats] : [pills, people]);
   const top = el('div', { className: 'hud-top' }, [exit, topRight]);
 
@@ -90,6 +115,11 @@ export function createHud({ onExit, showStats, onRunToggle, onJump, onGreet, onL
     },
     setStats(text) {
       if (stats) stats.textContent = text;
+    },
+    // 밖에서 소리 상태를 맞출 때(?debug 확인용)
+    setAsmr(on) {
+      asmrOn = Boolean(on);
+      asmr.setAttribute('aria-pressed', String(asmrOn));
     },
   };
 }

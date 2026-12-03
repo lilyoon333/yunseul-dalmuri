@@ -34,11 +34,21 @@ export const BENCHES = [
 const tent = (id, x, z) => ({ id, x, z, facing: facing({ x, z }, plazaCenter) });
 export const TENTS = [tent('tent-1', 14, -12), tent('tent-2', 19, -4), tent('tent-3', 19, 7), tent('tent-4', 11, 15)];
 
+// 달빛 그네: 연못을 바라보고 앉는 나무 그네. 통나무 자리(모임터)와 함께 앉아 쉬는 곳이다.
+export const SWING = { id: 'swing-1', x: -17.4, z: 2.2, facing: facing({ x: -17.4, z: 2.2 }, pondCenter) };
+// 그네 앞에 서는 자리(일어날 때 쓴다). 그네가 바라보는 쪽이다.
+export const swingFront = (distance = 1.9) => ({ x: SWING.x + Math.sin(SWING.facing) * distance, z: SWING.z + Math.cos(SWING.facing) * distance });
+
+// 달빛 우체통: 입구 길가에 서서 지친 마음에 위로 한 마디를 건넨다.
+export const MAILBOX = { id: 'mailbox-1', x: 3.2, z: 11.4, facing: facing({ x: 3.2, z: 11.4 }, plazaCenter) };
+
 export const CHIME = { id: 'chime-1', x: -18, z: 5 };
 export const chimeFront = () => ({ x: CHIME.x + 1.4, z: CHIME.z + 2.4 }); // 풍경을 흔들러 서는 자리
 
 const BENCH_R = 1.1;
 const TENT_R = 2;
+const SWING_R = 1.5;   // 그네 기둥과 의자가 차지하는 자리
+const MAILBOX_R = 0.5;
 const CHIME_R = 0.9;
 const POND_R = POND.radius + 0.4; // 연못가 돌과 갈대까지 포함
 const FRONT = { bench: 1.6, tent: 2.3 };
@@ -82,6 +92,8 @@ export const wishTreeFront = () => ({ x: WISH_TREE.x, z: WISH_TREE.z + WISH_TREE
 export function keepClearCircles() {
   return [
     ...BENCHES.map((b) => ({ id: b.id, ...front(b, FRONT.bench), r: 1.1 })),
+    { id: SWING.id, x: SWING.x, z: SWING.z, r: 3.1 }, // 그네 둘레에는 나무·꽃이 자라지 않게 넓게 비운다
+    { id: MAILBOX.id, x: MAILBOX.x, z: MAILBOX.z, r: 1.5 },
     ...TENTS.map((t) => ({ id: t.id, ...front(t, FRONT.tent), r: 1.4 })),
     { id: CAFE.id, ...cafeFront(), r: 2.2 }, // 가게 앞마당: 나무가 가게를 가리지 않게 넓게 비운다
     { id: WISH_TREE.id, ...wishTreeFront(), r: 1.4 },
@@ -94,6 +106,8 @@ export function fixedObstacles() {
     { kind: 'pond', id: 'pond', x: POND.x, z: POND.z, r: POND_R },
     ...BENCHES.map((b) => ({ kind: 'bench', id: b.id, x: b.x, z: b.z, r: BENCH_R })),
     ...TENTS.map((t) => ({ kind: 'tent', id: t.id, x: t.x, z: t.z, r: TENT_R })),
+    { kind: 'swing', id: SWING.id, x: SWING.x, z: SWING.z, r: SWING_R },
+    { kind: 'mailbox', id: MAILBOX.id, x: MAILBOX.x, z: MAILBOX.z, r: MAILBOX_R },
     { kind: 'chime', id: CHIME.id, x: CHIME.x, z: CHIME.z, r: CHIME_R },
     { kind: 'cafe', id: CAFE.id, x: CAFE.x, z: CAFE.z, r: CAFE_R },
     { kind: 'wish-tree', id: WISH_TREE.id, x: WISH_TREE.x, z: WISH_TREE.z, r: WISH_TREE_R },

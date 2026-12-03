@@ -28,6 +28,35 @@
   text-align: right;
 }
 
+/* 새로 생긴 기능 안내 배지: 입구 편지 아래에 작고 아담하게 */
+.new-badge-row { display: flex; justify-content: center; }
+.new-badge {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 184, 114, 0.45);
+  background: rgba(20, 34, 74, 0.55);
+  color: var(--gold);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.new-badge:active { background: rgba(217, 184, 114, 0.2); }
+
+/* 배지를 누르면 뜨는 작은 업데이트 목록(달밤 톤 그대로) */
+.update-panel {
+  gap: 12px;
+  max-height: min(82dvh, 720px);
+  overflow-y: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.update-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.update-row { display: flex; align-items: flex-start; gap: 10px; }
+.update-emoji { font-size: 1.15rem; line-height: 1.5; }
+.update-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.update-name { font-size: 0.98rem; font-weight: 600; color: var(--gold); }
+.update-note { font-size: 0.85rem; color: var(--text-dim); line-height: 1.5; }
+
 .me-row { display: flex; align-items: center; gap: 12px; }
 .me-avatar { width: 56px; height: 56px; }
 .me-name { flex: 1; color: var(--text-dim); }
