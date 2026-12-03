@@ -27,7 +27,7 @@ function outfit() {
 
 export function addBarista(scene) {
   const animal = createAnimal('bear');
-  const tag = createNameTag('알바생', 2.4);
+  const tag = createNameTag('서윤', 2.4);
   const bubble = createBubble(4.4); // 간판(월드 높이 약 5.9)보다 위에 뜨게
   animal.group.add(...outfit(), tag.sprite, bubble.sprite);
 
