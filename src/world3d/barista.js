@@ -7,6 +7,7 @@ import { createNameTag, createBubble } from './nametag.js';
 import { placeAround } from './instancing.js';
 
 const FLOOR = 0.1;          // 카페 바닥 높이
+const STAND_LIFT = 0.25;    // 카운터(높이 약 1.74) 너머로 니트 차림이 보이도록 살짝 높여 세운다
 const BUBBLE_SECONDS = 3.6; // 말풍선이 떠 있는 시간
 const WAVE_EVERY = 9;       // 손 흔들기 주기(초)
 const WAVE_SECONDS = 1.0;
@@ -92,8 +93,10 @@ export function addBarista(scene) {
   const bubble = createBubble(4.4); // 간판(월드 높이 약 5.9)보다 위에 뜨게
   animal.group.add(...knit.parts, tag.sprite, bubble.sprite);
 
+  const standY = FLOOR * CAFE_SCALE + STAND_LIFT;
+
   // 카운터 안쪽(뒤)에 서서 손님(광장 쪽)을 바라본다
-  const spot = placeAround(CAFE, { x: 0, y: FLOOR * CAFE_SCALE, z: -0.35 * CAFE_SCALE });
+  const spot = placeAround(CAFE, { x: 0, y: standY, z: -0.35 * CAFE_SCALE });
   animal.group.position.set(spot.x, spot.y, spot.z);
   animal.group.scale.setScalar(1.6); // 카운터 너머로 잘 보이게 크게
   animal.group.rotation.y = CAFE.facing;
@@ -123,7 +126,7 @@ export function addBarista(scene) {
       const waving = !reducedMotion && seconds % WAVE_EVERY < WAVE_SECONDS;
       const t = (seconds % WAVE_EVERY) / WAVE_SECONDS;
       animal.group.rotation.z = waving ? Math.sin(t * Math.PI * 4) * 0.12 : 0;
-      animal.group.position.y = FLOOR * CAFE_SCALE + (waving ? Math.abs(Math.sin(t * Math.PI * 2)) * 0.1 : 0);
+      animal.group.position.y = standY + (waving ? Math.abs(Math.sin(t * Math.PI * 2)) * 0.1 : 0);
 
       const distance = Math.hypot(playerPosition.x - animal.group.position.x, playerPosition.z - animal.group.position.z);
       if (shouldGreet(distance, seconds - lastGreetAt)) greet(seconds, spoken === 0);
