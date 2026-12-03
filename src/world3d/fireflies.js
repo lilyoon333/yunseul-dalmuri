@@ -1,49 +1,87 @@
-// 반딧불이: 숲 가장자리와 연못 위를 천천히 떠다니는 작은 연노랑·연두빛. 
+// 반딧불이: 광장·모닥불 주변과 연못 위, 숲 가장자리를 천천히 떠다니는 작은 금빛·연두빛.
 // 캐릭터가 가까이 오면 주변으로 모여들어 둥실둥실 감싸며 더 밝게 반짝인다.
 // 움직임 줄이기를 켜면 제자리에서 깜빡이기만 한다.
+// 점 하나가 1~2픽셀 점으로 보이지 않도록, 빛 번짐 텍스처를 씌우고 3D 거리 기준 크기(sizeAttenuation)로 그린다.
 import * as THREE from '../../vendor/three/three.module.js';
 import { POND, PLAZA } from '../village-layout.js';
 import { seededRandom } from '../random.js';
 
-const COUNT = 54;
+const COUNT = 76;
 const GATHER_RADIUS = 9;   // 이 거리 안에 들어오면 반딧불이가 모여든다
-const DIM = new THREE.Color(0x8a8a52);
-const BRIGHT = new THREE.Color(0xfff3a8);
-const LEAFY = new THREE.Color(0xbfe98a);
+const SIZE = 0.65;         // 3D 거리 기준 크기(마을 단위). 가까우면 큼직하게, 멀면 작게 보인다
+const DIM = new THREE.Color(0xe0b45c);     // 멀리 있을 때도 칙칙하지 않은 따뜻한 금빛
+const BRIGHT = new THREE.Color(0xfff8c6); // 다가오면 밝아지는 노란빛
+const LEAFY = new THREE.Color(0xd8f29e);  // 연두빛 반딧불이
+
+// 동글동글 빛 번짐: 64x64 캔버스 가운데에 밝은 노랑 코어를 두고, 바깥으로 갈수록
+// 노랑 → 연두 기운으로 부드럽게 퍼지며 사라지는 원을 그려 점 텍스처로 쓴다.
+function createGlowTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, 'rgba(255, 255, 245, 1)');      // 또렷한 코어
+  gradient.addColorStop(0.18, 'rgba(255, 250, 205, 0.95)');
+  gradient.addColorStop(0.36, 'rgba(255, 236, 150, 0.55)'); // 노란 번짐
+  gradient.addColorStop(0.6, 'rgba(232, 226, 130, 0.2)');
+  gradient.addColorStop(0.82, 'rgba(186, 208, 110, 0.06)'); // 연두 기운이 도는 바깥 테
+  gradient.addColorStop(1, 'rgba(160, 190, 90, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// 어디에 얼마나 둘지: 광장·모닥불 둘레 35%, 연못 위 45%, 숲 가장자리 20%.
+function makeSpot(random, index) {
+  const roll = random();
+  const leafy = index % 3 === 0;
+  const phase = random() * 6.28;
+  if (roll < 0.45) {
+    const angle = random() * Math.PI * 2;
+    const distance = 1.5 + random() * 6.5;
+    return {
+      x: POND.x + Math.cos(angle) * distance, z: POND.z + Math.sin(angle) * distance,
+      y: 0.7 + random() * 1.3, phase, leafy,
+    };
+  }
+  if (roll < 0.8) {
+    const angle = random() * Math.PI * 2;
+    const distance = 2.4 + random() * 6;
+    return {
+      x: PLAZA.x + Math.cos(angle) * distance, z: PLAZA.z + Math.sin(angle) * distance,
+      y: 0.8 + random() * 1.6, phase, leafy,
+    };
+  }
+  const angle = random() * Math.PI * 2;
+  const ring = 15 + random() * 7;
+  return {
+    x: Math.cos(angle) * ring, z: Math.sin(angle) * ring,
+    y: 0.9 + random() * 2.1, phase, leafy,
+  };
+}
 
 export function addFireflies(scene) {
   const random = seededRandom(61);
-  const home = Array.from({ length: COUNT }, (_, i) => {
-    const roll = random();
-    let center;
-    if (roll < 0.55) center = POND;
-    else if (roll < 0.7) center = PLAZA;
-    else center = null; // 숲 가장자리(마을 바깥 고리)
-    const angle = random() * Math.PI * 2;
-    if (center) {
-      const distance = 2 + random() * (center === POND ? 8 : 6);
-      return {
-        x: center.x + Math.cos(angle) * distance, y: 0.8 + random() * 1.7,
-        z: center.z + Math.sin(angle) * distance, phase: random() * 6.28, leafy: i % 3 === 0,
-      };
-    }
-    const ring = 15 + random() * 7;
-    return {
-      x: Math.cos(angle) * ring, y: 0.9 + random() * 2.1,
-      z: Math.sin(angle) * ring, phase: random() * 6.28, leafy: i % 3 === 0,
-    };
-  });
+  const home = Array.from({ length: COUNT }, (_, i) => makeSpot(random, i));
 
   const positions = new Float32Array(COUNT * 3);
   const colors = new Float32Array(COUNT * 3);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const texture = createGlowTexture();
   const material = new THREE.PointsMaterial({
-    color: 0xffffff, vertexColors: true, size: 5, sizeAttenuation: false,
-    transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+    color: 0xffffff, vertexColors: true, size: SIZE, sizeAttenuation: true, map: texture,
+    transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.01,
+    blending: THREE.AdditiveBlending,
   });
-  scene.add(new THREE.Points(geometry, material));
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false; // 점이 마을 곳곳에 흩어져 있어도 화면 밖 판정으로 사라지지 않게
+  scene.add(points);
 
   const color = new THREE.Color();
   let gather = 0; // 내 주변에 모인 정도(0~1): 몸을 감싸는 밝기
@@ -73,7 +111,7 @@ export function addFireflies(scene) {
 
         // 멀리 있으면 은은하게, 가까이 오면 따뜻하고 밝게(연두빛 반딧불이는 살짝 다르게)
         const twinkle = reducedMotion ? 0.85 : 0.72 + 0.28 * Math.sin(seconds * 1.6 + spot.phase * 3);
-        const glow = Math.min(1, (reducedMotion ? 0.35 : 0.3) + twinkle * 0.35 + pull * 0.65);
+        const glow = Math.min(1, (reducedMotion ? 0.45 : 0.4) + twinkle * 0.35 + pull * 0.6);
         color.copy(DIM).lerp(spot.leafy ? LEAFY : BRIGHT, glow);
         colors.set([color.r, color.g, color.b], i * 3);
       });
@@ -81,8 +119,13 @@ export function addFireflies(scene) {
       geometry.attributes.color.needsUpdate = true;
       const target = Math.min(1, near / 14);
       gather += (target - gather) * (reducedMotion ? 1 : 0.12);
-      material.size = 5 + gather * 1.6;
+      material.size = SIZE + gather * 0.25; // 가까이 모이면 조금 더 큼직하게 빛난다
       material.opacity = 0.85 + gather * 0.12;
+    },
+    dispose() {
+      texture.dispose();
+      geometry.dispose();
+      material.dispose();
     },
   };
 }

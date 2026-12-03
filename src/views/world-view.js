@@ -61,7 +61,9 @@ export function renderWorldView({ animalId, nickname, onExit }) {
   let lastChatAt = -Infinity; // 마지막으로 채팅을 보낸 때(연타 방지)
   let lastReactAt = -Infinity; // 마지막으로 이모지를 보낸 때(연타 방지)
   let chatCount = 0; // 내가 보낸 채팅 수(내 메시지에 붙이는 이름표)
-  const asmr = createAsmr(); // 밤 ASMR(모닥불·밤바람·귀뚜라미): 버튼을 누를 때만 소리가 난다
+  // 밤 ASMR(실제 모닥불 녹음): 버튼을 누를 때만 소리가 난다.
+  // 재생이 막히면(자동재생 차단·음원 실패) 버튼 표시도 꺼진 상태로 되돌린다.
+  const asmr = createAsmr({ onStateChange: (on) => hud.setAsmr(on) });
   const hud = createHud({
     onExit: leave,
     showStats: debug,

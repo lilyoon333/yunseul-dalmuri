@@ -1,166 +1,126 @@
-// 밤 ASMR: 모닥불 타닥타닥 + 잔잔한 밤바람 + 멀리서 우는 귀뚜라미를 Web Audio로 직접 만든다(오디오 파일 없음).
-// 사용자가 버튼을 누른 순간에만 소리가 나고(폰의 자동재생 제한), 끄면 서서히 사라진 뒤 장치를 정리한다.
-const LEVEL = 0.42;
+// 밤 ASMR: 실제로 녹음한 모닥불 소리(타닥타닥 + 밤 공기)를 그대로 틀어 준다.
+// 음원 assets/audio/campfire-night.mp3 은 42초짜리 이어지는 루프로 미리 다듬어 두었다.
+//   · 모닥불: Freesound "Campfire 01" by HECKFRICKER (CC0 / public domain)
+//   · 밤 귀뚜라미: Wikimedia Commons "Audio Hörbild Grillenzirpen – nachts um 3 im Föhrenwald Mödling" (CC BY-SA 4.0)
+// 사용자가 🎧 ASMR 버튼을 누른 순간에만 트고(폰의 자동재생 제한), 끌 때는 서서히 줄인 뒤 멈춘다.
+const SOURCE = new URL('../../assets/audio/campfire-night.mp3', import.meta.url).href;
+const LEVEL = 0.55;        // 켜졌을 때의 볼륨(0~1)
+const FADE_IN = 2.0;       // 초
+const FADE_OUT = 1.2;      // 초
 
-export function createAsmr({ AudioContextImpl = globalThis.AudioContext ?? globalThis.webkitAudioContext, random = Math.random } = {}) {
-  let ctx = null;
-  let master = null;
-  let nodes = [];       // 계속 울리는 소리(바람·불 저음)
-  let timers = [];      // 타닥·귀뚜라미 예약
+export function createAsmr({ onStateChange } = {}) {
+  let audio = null;        // <audio> 하나만 만들어 계속 쓴다
+  let ctx = null;          // 볼륨을 부드럽게 조절하는 Web Audio(아이폰은 요소 볼륨을 못 바꾼다)
+  let gain = null;
   let on = false;
-  let noiseBuffer = null;
-  let crackleBuffer = null;
+  let fadeTimer = null;
+  let stopTimer = null;
 
-  function ensure() {
-    if (!AudioContextImpl) return false;
+  function ensureAudio() {
+    if (audio) return audio;
+    if (typeof Audio === 'undefined') return null;
+    const element = new Audio();
+    element.src = SOURCE;
+    element.loop = true;
+    element.preload = 'none';       // 누르기 전에는 받지 않는다
+    element.volume = 1;
+    element.setAttribute('playsinline', '');
+    audio = element;
+    return audio;
+  }
+
+  // 아이폰 사파리는 audio.volume 을 무시하므로 Web Audio 게인으로 볼륨을 조절한다.
+  // 안 되는 환경에서는 요소의 volume 으로 대신한다.
+  function ensureGain() {
+    if (gain) return gain;
+    const AudioContextImpl = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!AudioContextImpl) return null;
     try {
       if (!ctx) {
         ctx = new AudioContextImpl();
-        master = ctx.createGain();
-        master.gain.value = 0;
-        master.connect(ctx.destination);
+        const source = ctx.createMediaElementSource(audio);
+        gain = ctx.createGain();
+        gain.gain.value = 0;
+        source.connect(gain).connect(ctx.destination);
       }
-      if (ctx.state === 'suspended') ctx.resume();
-      return true;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return gain;
     } catch {
-      return false; // 소리를 못 내도 마을은 그대로 쓸 수 있다
+      ctx = null;
+      gain = null;
+      return null; // 게인을 못 만들면 요소 볼륨으로 넘어간다
     }
   }
 
-  // 3초짜리 갈색 잡음(바람·불의 저음)과, 짧게 터지는 소리(타닥)를 한 번만 만든다.
-  function makeNoise() {
-    const length = Math.floor(ctx.sampleRate * 3);
-    const brown = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = brown.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < length; i += 1) {
-      const white = random() * 2 - 1;
-      last = (last + 0.02 * white) / 1.02;
-      data[i] = last * 3.2;
-    }
-    noiseBuffer = brown;
-
-    const short = Math.floor(ctx.sampleRate * 0.12);
-    const crackle = ctx.createBuffer(1, short, ctx.sampleRate);
-    const crackData = crackle.getChannelData(0);
-    for (let i = 0; i < short; i += 1) {
-      const t = i / short;
-      crackData[i] = (random() * 2 - 1) * Math.pow(1 - t, 2.5);
-    }
-    crackleBuffer = crackle;
+  function clearFades() {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
   }
 
-  function loopNoise(filterType, frequency, gainValue) {
-    const source = ctx.createBufferSource();
-    source.buffer = noiseBuffer;
-    source.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.value = frequency;
-    const gain = ctx.createGain();
-    gain.gain.value = gainValue;
-    source.connect(filter).connect(gain).connect(master);
-    source.start();
-    nodes.push(source);
-    return gain;
+  function currentLevel() {
+    if (gain) return gain.gain.value;
+    return audio ? audio.volume : 0;
   }
 
-  // 바람이 아주 느리게 부풀었다 잦아들게 하는 오르내림
-  function wind() {
-    const gain = loopNoise('lowpass', 380, 0.16);
-    const lfo = ctx.createOscillator();
-    const depth = ctx.createGain();
-    lfo.frequency.value = 0.05;
-    depth.gain.value = 0.1;
-    lfo.connect(depth).connect(gain.gain);
-    lfo.start();
-    nodes.push(lfo);
+  function setLevel(value) {
+    if (gain) gain.gain.value = value;
+    else if (audio) audio.volume = value;
   }
 
-  // 모닥불: 낮게 깔리는 불소리 + 불규칙하게 터지는 타닥타닥
-  function fire() {
-    loopNoise('lowpass', 520, 0.3);
-    const crackle = () => {
-      if (!on || !ctx) return;
+  // 목표 볼륨까지 초 단위로 부드럽게 오르내린다(Web Audio 가 있으면 자동 램프).
+  function ramp(to, seconds) {
+    clearFades();
+    const node = gain;
+    if (node) {
       const now = ctx.currentTime;
-      const source = ctx.createBufferSource();
-      source.buffer = crackleBuffer;
-      source.playbackRate.value = 0.7 + random() * 1.1;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 1200 + random() * 2400;
-      band.Q.value = 1.4;
-      const gain = ctx.createGain();
-      gain.gain.value = 0.05 + random() * 0.16;
-      source.connect(band).connect(gain).connect(master);
-      source.start(now);
-      // 타닥 소리는 가끔 여러 번 잇달아 난다(불티가 튀는 느낌)
-      if (random() < 0.35) {
-        const second = ctx.createBufferSource();
-        second.buffer = crackleBuffer;
-        second.playbackRate.value = 0.9 + random();
-        const gain2 = ctx.createGain();
-        gain2.gain.value = 0.04 + random() * 0.1;
-        second.connect(band).connect(gain2).connect(master);
-        second.start(now + 0.05 + random() * 0.08);
-      }
-    };
-    timers.push(setInterval(crackle, 180));
+      node.gain.cancelScheduledValues(now);
+      node.gain.setValueAtTime(node.gain.value, now);
+      node.gain.linearRampToValueAtTime(to, now + seconds);
+      return;
+    }
+    if (!audio) return;
+    const from = audio.volume;
+    const steps = Math.max(1, Math.round(seconds * 20));
+    let step = 0;
+    fadeTimer = setInterval(() => {
+      step += 1;
+      audio.volume = Math.min(1, Math.max(0, from + (to - from) * (step / steps)));
+      if (step >= steps) clearFades();
+    }, 50);
   }
 
-  // 멀리서 우는 귀뚜라미: 짧은 고음을 네댓 번 이어 울린다
-  function cricket() {
-    const now = ctx.currentTime + 0.05;
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (pan) {
-      pan.pan.value = (random() - 0.5) * 1.4;
-      pan.connect(master);
-    }
-    const pulses = 3 + Math.floor(random() * 3);
-    for (let i = 0; i < pulses; i += 1) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 3900 + random() * 900;
-      const at = now + i * 0.055;
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.012 + random() * 0.008, at + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.045);
-      osc.connect(gain).connect(pan ?? master);
-      osc.start(at);
-      osc.stop(at + 0.06);
-    }
+  function fail() {
+    on = false;
+    onStateChange?.(false);
   }
 
   function start() {
-    if (!ensure()) return false;
     if (on) return true;
-    if (!noiseBuffer) makeNoise();
+    const element = ensureAudio();
+    if (!element) return false;
+    ensureGain();
+    clearFades();
+    setLevel(0); // 0에서 시작해 아래에서 서서히 올린다
     on = true;
-    wind();
-    fire();
-    timers.push(setInterval(() => { if (random() < 0.75) cricket(); }, 1500));
-    const now = ctx.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.linearRampToValueAtTime(LEVEL, now + 2); // 갑자기 크게 나지 않게
+    const playing = element.play();
+    if (playing && typeof playing.catch === 'function') {
+      playing.catch(() => { // 자동재생이 막히면 조용히 원래대로 돌린다
+        on = false;
+        onStateChange?.(false);
+      });
+    }
+    ramp(LEVEL, FADE_IN);
     return true;
   }
 
   function stop() {
     if (!on) return;
     on = false;
-    timers.forEach(clearInterval);
-    timers = [];
-    try {
-      const now = ctx.currentTime;
-      master.gain.cancelScheduledValues(now);
-      master.gain.setValueAtTime(master.gain.value, now);
-      master.gain.linearRampToValueAtTime(0, now + 0.8);
-    } catch { /* 이미 닫힌 소리 장치 */ }
-    const stopping = nodes;
-    nodes = [];
-    setTimeout(() => stopping.forEach((node) => { try { node.stop(); } catch { /* 이미 멈춘 소리 */ } }), 900);
+    ramp(0, FADE_OUT);
+    stopTimer = setTimeout(() => {
+      stopTimer = null;
+      audio?.pause();
+    }, Math.round(FADE_OUT * 1000) + 60);
   }
 
   return {
@@ -173,13 +133,20 @@ export function createAsmr({ AudioContextImpl = globalThis.AudioContext ?? globa
     },
     isOn: () => on,
     dispose() {
-      stop();
+      clearFades();
+      on = false;
+      if (audio) {
+        try { audio.pause(); } catch { /* 이미 멈춘 소리 */ }
+        audio.removeAttribute('src');
+        try { audio.load(); } catch { /* 무시 */ }
+        audio = null;
+      }
       if (ctx) {
         const closing = ctx;
-        setTimeout(() => closing.close?.().catch(() => {}), 1000);
+        setTimeout(() => closing.close?.().catch(() => {}), 100);
+        ctx = null;
       }
-      ctx = null;
-      master = null;
+      gain = null;
     },
   };
 }
