@@ -1,6 +1,6 @@
 // 마을 안의 쉼 흐름: 눌린 곳을 읽고(걷기 · 벤치 · 텐트), 앉거나 들어가서 쉼 준비 → 쉼 → 끝까지 이어 준다.
 // 상태 규칙은 interact.js, 계산은 timer.js·breath.js, 3D 동작은 world(scene.js)가 맡고 여기는 이어 주기만 한다.
-import { BENCHES, TENTS, tentDoor, cafeFront, wishTreeFront, chimeFront, seatApproach, MEETING_SEATS, WISH_TREE, SWING, swingFront } from '../village-layout.js';
+import { BENCHES, TENTS, tentDoor, cafeFront, wishTreeFront, chimeFront, seatApproach, MEETING_SEATS, WISH_TREE, SWING } from '../village-layout.js';
 import { ARRIVE, findSpot, spotFromHit, initialState, reduce } from '../interact.js';
 import { renderRestSheet } from './rest-sheet.js';
 import { renderCafeSheet } from './cafe-sheet.js';
@@ -84,7 +84,8 @@ export function createRestFlow({ world, root, reduced, setCloseUp, wish, sound, 
       world.setTentLit(spot.index, false);
       world.standUp(tentDoor(TENTS[spot.index]));
     } else if (spot.kind === 'swing') {
-      world.standUp(swingFront()); // 그네 앞에 선다
+      // 그네 뒤쪽(연못 반대편) 트인 곳에 선다: 앉은 자리 앞쪽은 연못과 가까워 비좁을 수 있다
+      world.standUp({ x: spot.x - Math.sin(spot.facing) * 1.9, z: spot.z - Math.cos(spot.facing) * 1.9 });
     } else {
       world.standUp({ x: spot.x - Math.sin(spot.facing) * BEHIND_BENCH, z: spot.z - Math.cos(spot.facing) * BEHIND_BENCH }); // 자리 뒤쪽에 선다(벤치·모임터 공통)
     }
