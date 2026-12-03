@@ -1,4 +1,4 @@
-// 알바생: 카페 카운터 안에 서 있는 NPC 동물. 앞치마와 모자를 쓰고, 가끔 손을 흔들고, 가까이 가면 인사한다.
+// 알바생: 카페 카운터 안에 서 있는 NPC 흰 토끼. 베이지 니트를 입고, 가끔 손을 흔들고, 가까이 가면 인사한다.
 import * as THREE from '../../vendor/three/three.module.js';
 import { CAFE, CAFE_SCALE } from '../village-layout.js';
 import { CAFE_LINES, shouldGreet, pickLine } from '../cafe-lines.js';
@@ -11,25 +11,86 @@ const BUBBLE_SECONDS = 3.6; // 말풍선이 떠 있는 시간
 const WAVE_EVERY = 9;       // 손 흔들기 주기(초)
 const WAVE_SECONDS = 1.0;
 
+const KNIT = 0xe6cb92;        // 오트밀빛 니트 스웨터
+const KNIT_RIB = 0xcdb179;    // 밑단·소매 시보리(한 톤 진하게)
+const SILHOUETTE = 0xfff6e2;  // 가슴 앞 흰 토끼 장식
+const MOUTH = 0x4a3340;       // 코 아래 ㅅ 모양 입
+
+const unitSphere = new THREE.SphereGeometry(1, 18, 12);
+
+// 몸을 감싸는 니트의 옆선. 아래(밑단)는 넉넉하고, 목 쪽으로 오므라들어 라운드 넥을 만든다.
+// 'rabbit' 몸통(반지름 0.5)과 흰 배(앞 z 0.49)를 모두 덮도록 그보다 조금 크게 잡았다.
+const SWEATER_PROFILE = [
+  [0.49, 0.35], [0.535, 0.44], [0.552, 0.56], [0.55, 0.68], [0.528, 0.8], [0.478, 0.9], [0.38, 0.985], [0.3, 1.02],
+];
+
+// 흰 토끼(animal3d의 'rabbit') 위에 입히는 베이지 니트. 몸통·밑단 시보리·양팔 소매·가슴의 흰 토끼 장식으로 만든다.
 function outfit() {
-  const cream = new THREE.MeshLambertMaterial({ color: 0xf6ead2 });
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.06), cream);
-  apron.position.set(0, 0.7, 0.5);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.05), cream);
-  strap.position.set(0, 1.0, 0.45);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.12, 14), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-  cap.position.set(0, 1.64, 0.04);
-  const puff = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-  puff.position.set(0, 1.78, 0.04);
-  puff.scale.y = 0.55;
-  return [apron, strap, cap, puff];
+  const knit = new THREE.MeshLambertMaterial({ color: KNIT, emissive: 0x2c2210 });
+  const rib = new THREE.MeshLambertMaterial({ color: KNIT_RIB, emissive: 0x1e170d });
+  const cream = new THREE.MeshLambertMaterial({ color: SILHOUETTE });
+  const mouth = new THREE.MeshLambertMaterial({ color: MOUTH });
+  const parts = [];
+  const geometries = [];
+
+  const add = (geometry, material, position, scale = [1, 1, 1], rotation = [0, 0, 0]) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    mesh.scale.set(...scale);
+    mesh.rotation.set(...rotation);
+    parts.push(mesh);
+    return mesh;
+  };
+  const spherePart = (material, position, scale, rotation) => add(unitSphere, material, position, scale, rotation);
+  const torusPart = (material, radius, tube, position) => {
+    const geometry = new THREE.TorusGeometry(radius, tube, 8, 26);
+    geometries.push(geometry);
+    return add(geometry, material, position, [1, 1, 1], [Math.PI / 2, 0, 0]);
+  };
+
+  // 몸통을 감싸는 니트(목 쪽으로 오므라드는 라운드 넥)
+  const sweater = new THREE.LatheGeometry(SWEATER_PROFILE.map(([radius, y]) => new THREE.Vector2(radius, y)), 30);
+  geometries.push(sweater);
+  add(sweater, knit, [0, 0, 0]);
+
+  // 밑단 시보리
+  torusPart(rib, 0.487, 0.045, [0, 0.355, 0]);
+
+  // 양팔 소매, 시보리 커프, 동그란 흰 손
+  [-1, 1].forEach((side) => {
+    spherePart(knit, [side * 0.535, 0.64, 0.04], [0.115, 0.145, 0.115], [0, 0, -side * 0.5]);
+    spherePart(rib, [side * 0.62, 0.545, 0.07], [0.07, 0.055, 0.07]);
+    spherePart(cream, [side * 0.645, 0.49, 0.095], [0.075, 0.07, 0.075]);
+  });
+
+  // 가슴 앞 흰 토끼 실루엣(동그란 머리 + 쫑긋 긴 귀)
+  spherePart(cream, [0, 0.7, 0.548], [0.092, 0.086, 0.042]);
+  [-1, 1].forEach((side) => {
+    spherePart(cream, [side * 0.05, 0.84, 0.515], [0.03, 0.135, 0.028], [-0.45, 0, -side * 0.16]);
+  });
+
+  // 코 아래 작은 ㅅ 모양 입
+  [-1, 1].forEach((side) => {
+    const geometry = new THREE.BoxGeometry(0.03, 0.013, 0.012);
+    geometries.push(geometry);
+    add(geometry, mouth, [side * 0.016, 1.098, 0.472], [1, 1, 1], [0, 0, side * 0.55]);
+  });
+
+  return {
+    parts,
+    dispose: () => {
+      geometries.forEach((geometry) => geometry.dispose());
+      [knit, rib, cream, mouth].forEach((material) => material.dispose());
+    },
+  };
 }
 
 export function addBarista(scene) {
-  const animal = createAnimal('bear');
-  const tag = createNameTag('서윤', 2.4);
+  const animal = createAnimal('rabbit');
+  const knit = outfit();
+  const tag = createNameTag('서윤', 2.55); // 쫑긋 선 귀(끝 높이 약 2.18) 위에 뜨게
   const bubble = createBubble(4.4); // 간판(월드 높이 약 5.9)보다 위에 뜨게
-  animal.group.add(...outfit(), tag.sprite, bubble.sprite);
+  animal.group.add(...knit.parts, tag.sprite, bubble.sprite);
 
   // 카운터 안쪽(뒤)에 서서 손님(광장 쪽)을 바라본다
   const spot = placeAround(CAFE, { x: 0, y: FLOOR * CAFE_SCALE, z: -0.35 * CAFE_SCALE });
@@ -80,6 +141,7 @@ export function addBarista(scene) {
     dispose() {
       tag.dispose();
       bubble.dispose();
+      knit.dispose();
       animal.dispose();
     },
   };
