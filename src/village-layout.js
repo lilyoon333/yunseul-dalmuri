@@ -35,8 +35,8 @@ const tent = (id, x, z) => ({ id, x, z, facing: facing({ x, z }, plazaCenter) })
 export const TENTS = [tent('tent-1', 14, -12), tent('tent-2', 19, -4), tent('tent-3', 19, 7), tent('tent-4', 11, 15)];
 
 // 달빛 그네: 연못을 바라보고 앉는 나무 그네. 통나무 자리(모임터)와 함께 앉아 쉬는 곳이다.
-// 연못 남쪽 트인 풀밭에 두어, 앉으면 연못과 달이 한눈에 보이고 카메라도 가리지 않는다.
-export const SWING = { id: 'swing-1', x: -4, z: -16, facing: facing({ x: -4, z: -16 }, pondCenter) };
+// 연못 남쪽 트인 풀밭에 두어, 앉으면 연못과 달이 한눈에 보이고 나무에 가리지 않는다.
+export const SWING = { id: 'swing-1', x: -5.5, z: -16, facing: facing({ x: -5.5, z: -16 }, pondCenter) };
 // 그네 앞에 서는 자리(일어날 때 쓴다). 그네가 바라보는 쪽이다.
 export const swingFront = (distance = 1.9) => ({ x: SWING.x + Math.sin(SWING.facing) * distance, z: SWING.z + Math.cos(SWING.facing) * distance });
 
