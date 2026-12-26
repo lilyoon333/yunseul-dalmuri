@@ -1,16 +1,15 @@
 // 반딧불이: 광장·모닥불 주변과 연못 위, 숲 가장자리를 천천히 떠다니는 작은 금빛·연두빛.
-// 캐릭터가 가까이 오면 주변으로 모여들어 둥실둥실 감싸며 더 밝게 반짝인다.
-// 움직임 줄이기를 켜면 제자리에서 깜빡이기만 한다.
+// 각자 다른 속도와 반경으로 떠다니며, 위치와 밝기는 시간만으로 정해진다.
+// 움직임 줄이기를 켜면 위치와 빛을 고정한다.
 // 점 하나가 1~2픽셀 점으로 보이지 않도록, 빛 번짐 텍스처를 씌우고 3D 거리 기준 크기(sizeAttenuation)로 그린다.
 import * as THREE from '../../vendor/three/three.module.js';
 import { POND, PLAZA } from '../village-layout.js';
 import { seededRandom } from '../random.js';
 
 const COUNT = 76;
-const GATHER_RADIUS = 12;  // 이 거리 안에 들어오면 반딧불이가 모여든다
 const SIZE = 0.52;         // 3D 거리 기준 크기(마을 단위). 가까우면 큼직하게, 멀면 작게 보인다
 const DIM = new THREE.Color(0xe0b45c);     // 멀리 있을 때도 칙칙하지 않은 따뜻한 금빛
-const BRIGHT = new THREE.Color(0xfff8c6); // 다가오면 밝아지는 노란빛
+const BRIGHT = new THREE.Color(0xfff8c6); // 깜빡일 때의 노란빛
 const LEAFY = new THREE.Color(0xd8f29e);  // 연두빛 반딧불이
 
 // 동글동글 빛 번짐: 64x64 캔버스 가운데에 밝은 노랑 코어를 두고, 바깥으로 갈수록
@@ -84,43 +83,33 @@ export function addFireflies(scene) {
   scene.add(points);
 
   const color = new THREE.Color();
-  let gather = 0; // 내 주변에 모인 정도(0~1): 몸을 감싸는 밝기
+  // 두 느린 주기를 겹쳐 궤도가 단순한 원으로 반복되지 않게 한다.
+  const flights = home.map(() => ({
+    speed: 0.18 + random() * 0.19,
+    span: 0.95 + random() * 1.35,
+    phase: random() * Math.PI * 2,
+    blink: 0.8 + random() * 0.95,
+  }));
 
   return {
-    update(seconds, reducedMotion, rig, me) {
-      let near = 0; // 이번 장면에 가까이 있는 반딧불이 수(감싸는 빛의 세기)
+    update(seconds, reducedMotion) {
       home.forEach((spot, i) => {
-        const dx = me ? me.x - spot.x : 99;
-        const dz = me ? me.z - spot.z : 99;
-        const distance = Math.hypot(dx, dz);
-        const pull = me && !reducedMotion ? Math.max(0, Math.min(1, (GATHER_RADIUS - distance) / 6)) : 0;
-        if (pull > 0.2) near += 1;
-        const driftX = reducedMotion ? 0 : Math.sin(seconds * 0.4 + spot.phase) * 0.8;
-        const driftY = reducedMotion ? 0 : Math.sin(seconds * 0.7 + spot.phase * 2) * 0.35;
-        const driftZ = reducedMotion ? 0 : Math.cos(seconds * 0.35 + spot.phase) * 0.8;
-        // 가까이 오면 캐릭터 둘레를 천천히 도는 자리로 모여든다
-        const orbitAngle = seconds * 0.7 + spot.phase + i * 0.7;
-        const orbitRadius = 0.85 + (i % 5) * 0.16; // 0.85~1.49: 캐릭터를 부드럽게 감싸 돌 정도
-        const targetX = me ? me.x + Math.cos(orbitAngle) * orbitRadius : 0;
-        const targetZ = me ? me.z + Math.sin(orbitAngle) * orbitRadius : 0;
-        const targetY = 0.95 + Math.sin(seconds * 1.1 + spot.phase) * 0.28;
-        const x = (spot.x + driftX) * (1 - pull) + targetX * pull;
-        const y = (spot.y + driftY) * (1 - pull) + targetY * pull;
-        const z = (spot.z + driftZ) * (1 - pull) + targetZ * pull;
-        positions.set([x, y, z], i * 3);
-
-        // 멀리 있으면 은은하게, 가까이 오면 따뜻하고 밝게(연두빛 반딧불이는 살짝 다르게)
-        const twinkle = reducedMotion ? 0.85 : 0.72 + 0.28 * Math.sin(seconds * 1.6 + spot.phase * 3);
-        const glow = Math.min(1, (reducedMotion ? 0.45 : 0.4) + twinkle * 0.35 + pull * 0.6);
-        color.copy(DIM).lerp(spot.leafy ? LEAFY : BRIGHT, glow);
-        colors.set([color.r, color.g, color.b], i * 3);
+        const flight = flights[i];
+        const t = seconds * flight.speed;
+        const a = t + spot.phase;
+        const b = t * 0.61 + flight.phase;
+        const range = reducedMotion ? 0 : flight.span;
+        const offset = i * 3;
+        positions[offset] = spot.x + range * (0.72 * Math.sin(a) + 0.4 * Math.cos(b));
+        positions[offset + 1] = spot.y + (reducedMotion ? 0 :
+          0.29 * Math.sin(1.7 * a + b) + 0.13 * Math.cos(2.3 * b));
+        positions[offset + 2] = spot.z + range * (0.67 * Math.cos(0.83 * a) + 0.46 * Math.sin(b));
+        const pulse = reducedMotion ? 0.6 : 0.5 + 0.5 * Math.sin(seconds * flight.blink + spot.phase);
+        color.copy(DIM).lerp(spot.leafy ? LEAFY : BRIGHT, 0.28 + 0.68 * pulse);
+        color.multiplyScalar(0.55 + 0.45 * pulse).toArray(colors, offset);
       });
       geometry.attributes.position.needsUpdate = true;
       geometry.attributes.color.needsUpdate = true;
-      const target = Math.min(1, near / 18); // 넓힌 반경(12) 안에서 모인 수만큼 감싸는 빛이 강해진다
-      gather += (target - gather) * (reducedMotion ? 1 : 0.12);
-      material.size = SIZE + gather * 0.16; // 가까이 모이면 조금 더 큼직하게 빛난다
-      material.opacity = 0.88 + gather * 0.1;
     },
     dispose() {
       texture.dispose();

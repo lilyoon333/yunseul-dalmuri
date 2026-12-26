@@ -103,7 +103,7 @@ export function createWorld(canvas, { animalId, nickname }) {
     const me = player.getPosition();
     const ease = easeFactor(reducedMotion);
     focus = { x: focus.x + (me.x - focus.x) * ease, z: focus.z + (me.z - focus.z) * ease };
-    animated.forEach((item) => item.update(seconds, reducedMotion, rig, me)); // 반딧불이는 내 자리를 받아 모여든다
+    animated.forEach((item) => item.update(seconds, reducedMotion, rig, me));
     snow.update(seconds, reducedMotion, focus); // 눈은 카메라가 바라보는 바닥 둘레에서 내린다
     cafe.update(seconds, reducedMotion);
     others.update(delta, seconds, reducedMotion);
